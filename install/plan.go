@@ -163,6 +163,19 @@ func (p *plan) libraryMetadata(ctx context.Context) error {
 		}
 		wg.Go(func() {
 			defer func() { <-slots }()
+			// Old Fabric and Quilt profiles omit digests. Remember the
+			// provider's checksum so subsequent offline starts can verify
+			// the artifact without a Maven HEAD or checksum request.
+			if f.digest == "" {
+				if b, err := readSmall(p.root, f.receipt()+".sha1", 40); err == nil && len(b) == 40 {
+					if _, err := hex.DecodeString(string(b)); err == nil {
+						f.digest = string(b)
+					}
+				}
+			}
+			if ok, _ := f.cached(probe, p.root); ok {
+				return
+			}
 			if f.size == 0 {
 				if res, err := request(probe, http.MethodHead, f.url); err == nil {
 					res.Body.Close()
@@ -179,6 +192,7 @@ func (p *plan) libraryMetadata(ctx context.Context) error {
 					if err == nil && len(fields) > 0 && len(fields[0]) == 40 {
 						if _, err := hex.DecodeString(fields[0]); err == nil {
 							f.digest = fields[0]
+							_ = writeBytes(p.root, f.receipt()+".sha1", []byte(f.digest))
 						}
 					}
 				}

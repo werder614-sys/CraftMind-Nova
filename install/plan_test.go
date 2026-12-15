@@ -181,7 +181,12 @@ func TestMavenMetadataAndLocalReceipt(t *testing.T) {
 		t.Run(fmt.Sprint(upstream), func(t *testing.T) {
 			dir := t.TempDir()
 			var gets int
+			var offline bool
 			mockHTTP(t, func(r *http.Request) (*http.Response, error) {
+				if offline {
+					t.Errorf("cache hit contacted %s", r.URL)
+					return nil, errors.New("offline")
+				}
 				if r.Method == "HEAD" {
 					return response("abc"), nil
 				}
@@ -195,6 +200,7 @@ func TestMavenMetadataAndLocalReceipt(t *testing.T) {
 				return response("abc"), nil
 			})
 			for i := 0; i < 3; i++ {
+				offline = i == 1
 				if i == 2 {
 					if err := os.WriteFile(filepath.Join(dir, "libraries", "x.jar"), []byte("bad"), 0600); err != nil {
 						t.Fatal(err)

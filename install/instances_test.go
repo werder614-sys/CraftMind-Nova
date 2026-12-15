@@ -29,10 +29,10 @@ func mockProviders(t *testing.T) {
 		"downloads":{"client":{"url":"%sclient","sha1":%q,"size":3}},
 		"assetIndex":{"id":"17","url":"%sindex","sha1":%q,"size":%d},
 		"libraries":[
-			{"rules":[{"action":"allow","os":{"name":"linux"}}],"downloads":{"artifact":{"path":"skip","url":"%slinux"}}},
-			{"rules":[{"action":"allow","os":{"name":"windows","arch":"x86_64"}}],"downloads":{"artifact":{"path":"win.jar","url":"%swin","sha1":%q,"size":3}}}
+			{"rules":[{"action":"allow","os":{"name":"other"}}],"downloads":{"artifact":{"path":"skip","url":"%sother"}}},
+			{"rules":[{"action":"allow","os":{"name":%q}}],"downloads":{"artifact":{"path":"host.jar","url":"%shost","sha1":%q,"size":3}}}
 		]
-	}`, origin, digest("jar"), origin, digest(index), len(index), origin, origin, digest("win"))
+	}`, origin, digest("jar"), origin, digest(index), len(index), origin, Host().OS, origin, digest("lib"))
 	catalog := fmt.Sprintf(`{"versions":[{"id":"beta","type":"snapshot"},{"id":"1.21.1","type":"release","url":"%smc","sha1":%q}]}`, origin, digest(version))
 	mockHTTP(t, func(r *http.Request) (*http.Response, error) {
 		switch r.URL.Path {
@@ -44,8 +44,8 @@ func mockProviders(t *testing.T) {
 			return response("jar"), nil
 		case "/index":
 			return response(index), nil
-		case "/win":
-			return response("win"), nil
+		case "/host":
+			return response("lib"), nil
 		case "/" + asset[:2] + "/" + asset:
 			return response("audio"), nil
 		case "/v2/versions/loader/1.21.1", "/v3/versions/loader/1.21.1":
@@ -92,7 +92,7 @@ func TestInstanceInstallAndRepair(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, s := range []string{"libraries/win.jar", "versions/test-loader/test-loader.json", "versions/1.21.1/1.21.1.jar", "assets/indexes/17.json"} {
+	for _, s := range []string{"libraries/host.jar", "versions/test-loader/test-loader.json", "versions/1.21.1/1.21.1.jar", "assets/indexes/17.json"} {
 		if _, err := os.Stat(filepath.Join(req.Root, s)); err != nil {
 			t.Fatal(err)
 		}

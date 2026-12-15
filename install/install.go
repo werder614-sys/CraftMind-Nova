@@ -112,26 +112,23 @@ type Library struct {
 		Classifiers map[string]File
 	}
 	Natives map[string]string
-}
-type Profile struct {
-	ID, InheritsFrom string
-	Downloads        struct{ Client File }
-	AssetIndex       File
-	Libraries        []Library
-	JavaVersion      struct{ MajorVersion int }
-	Logging          struct{ Client struct{ File File } }
+	Extract struct{ Exclude []string }
 }
 
-func allowed(r []Rule) bool {
-	ok := len(r) == 0
-	for _, x := range r {
-		if len(x.Features) > 0 || x.OS.Arch != "" && x.OS.Arch != "x86_64" && x.OS.Arch != "amd64" || x.OS.Version != "" || x.OS.Name != "" && x.OS.Name != "windows" {
-			continue
-		}
-		ok = x.Action == "allow"
-	}
-	return ok
+type JavaVersion struct {
+	Component    string
+	MajorVersion int
 }
+
+type Profile struct {
+	ID, InheritsFrom, MainClass, Type string
+	Downloads                         struct{ Client File }
+	AssetIndex                        File
+	Libraries                         []Library
+	JavaVersion                       JavaVersion
+	Arguments                         struct{ JVM, Game []json.RawMessage }
+}
+
 func maven(n string) (string, error) {
 	a := strings.Split(n, ":")
 	if len(a) < 3 || len(a) > 4 {
@@ -149,33 +146,8 @@ func maven(n string) (string, error) {
 	return strings.ReplaceAll(a[0], ".", "/") + "/" + a[1] + "/" + a[2] + "/" + a[1] + "-" + a[2] + suffix + ".jar", nil
 }
 func (plan *plan) libs(ls []Library) error {
-	for _, l := range ls {
-		if !allowed(l.Rules) {
-			continue
-		}
-		f := l.Downloads.Artifact
-		if f.URL == "" && l.URL != "" {
-			p, e := maven(l.Name)
-			if e != nil {
-				return e
-			}
-			f = File{Path: p, URL: strings.TrimRight(l.URL, "/") + "/" + p, SHA1: l.SHA1, Size: l.Size}
-		}
-		if f.URL != "" {
-			if e := plan.add(transfer{"libraries/" + f.Path, f.URL, f.SHA1, f.Size}); e != nil {
-				return e
-			}
-		}
-		if n := l.Natives["windows"]; n != "" {
-			f = l.Downloads.Classifiers[strings.ReplaceAll(n, "${arch}", "64")]
-			if f.URL != "" {
-				if e := plan.add(transfer{"libraries/" + f.Path, f.URL, f.SHA1, f.Size}); e != nil {
-					return e
-				}
-			}
-		}
-	}
-	return nil
+	_, err := plan.libraries(ls, Host())
+	return err
 }
 
 var ident = regexp.MustCompile(`^[A-Za-z0-9._+-]+$`)
