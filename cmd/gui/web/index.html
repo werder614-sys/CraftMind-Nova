@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>CRAFTMIND nova · Установка сборки</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14.5 2M19 16a8 8 0 0 1-14.5-2"/></symbol>
+    <symbol id="power-icon" viewBox="0 0 24 24"><path d="M12 3v9m-6-6a9 9 0 1 0 12 0"/></symbol>
+    <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="folder-icon" viewBox="0 0 24 24"><path d="M3 19V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">CRAFTMIND <em>nova</em></div>
+      <span class="build" id="build">Реконструкция</span>
+      <button class="text-button exit" id="quit"><svg><use href="#power-icon"/></svg>Завершить</button>
+    </div>
+  </header>
+  <main class="wrap" id="app">
+    <div class="intro">
+      <h1>Установка сборки</h1>
+      <p>Minecraft: Java Edition · В этой версии доступна установка файлов без запуска игры.</p>
+    </div>
+    <div class="layout">
+      <form class="card settings" id="settings">
+        <fieldset id="fields" disabled>
+          <div class="section-title">
+            <h2>Параметры</h2>
+            <button type="button" class="text-button" id="catalog"><svg><use href="#refresh-icon"/></svg>Обновить каталог</button>
+          </div>
+          <p class="feedback" id="catalogMessage" role="status"></p>
+          <label for="name">Название сборки</label>
+          <input id="name" required maxlength="80" spellcheck="false" autocomplete="off" value="Nova Test">
+          <div class="pair">
+            <div>
+              <label for="mc">Версия Minecraft</label>
+              <select id="mc" required><option>1.21.1</option></select>
+            </div>
+            <div>
+              <label for="loader">Загрузчик</label>
+              <select id="loader">
+                <option value="fabric">Fabric</option>
+                <option value="quilt">Quilt</option>
+                <option value="vanilla">Vanilla</option>
+              </select>
+            </div>
+          </div>
+          <div id="versionRow">
+            <label for="ver">Версия загрузчика</label>
+            <select id="ver" required disabled><option value="">Загрузка…</option></select>
+            <p class="feedback" id="loaderMessage" role="status"></p>
+          </div>
+          <label class="mods" for="mods" id="modsRow">
+            <input id="mods" type="checkbox" checked>
+            <span>Fabric API и Sodium <small>Загрузить с Modrinth</small></span>
+          </label>
+          <label for="root">Папка данных</label>
+          <input id="root" required maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Полный путь к папке">
+          <p class="hint">Общие файлы и отдельная папка для каждой сборки.</p>
+          <button type="submit" class="primary" id="start" disabled><svg><use href="#download-icon"/></svg><span id="action">Установить сборку</span></button>
+        </fieldset>
+        <p id="error" class="error" role="alert"></p>
+      </form>
+      <div class="side">
+        <section class="card progress-card">
+          <div class="section-title">
+            <h2>Установка</h2>
+            <button class="text-button danger" id="cancel" hidden>Отменить</button>
+          </div>
+          <div class="summary">
+            <div>
+              <div id="status" role="status">Ожидание</div>
+              <div class="hint" id="detail">Загрузка ещё не началась</div>
+            </div>
+            <strong id="percent">0%</strong>
+          </div>
+          <progress id="progress" max="100" value="0" aria-label="Общая загрузка"></progress>
+          <div class="counts"><span>Файлы <b id="files">0 / 0</b></span><span>Из кэша <b id="cached">0</b></span></div>
+          <p id="path" dir="ltr"></p>
+          <details id="journal">
+            <summary>Журнал установки</summary>
+            <pre id="log">Здесь появятся этапы установки.</pre>
+          </details>
+        </section>
+        <section class="card library">
+          <div class="section-title">
+            <h2>Мои сборки</h2>
+            <button class="text-button" id="refresh"><svg><use href="#refresh-icon"/></svg>Обновить</button>
+          </div>
+          <div id="instances" aria-live="polite">Ищем сборки…</div>
+        </section>
+      </div>
+    </div>
+  </main>
+  <section class="wrap" hidden id="closed">
+    <h1>Приложение завершено</h1>
+    <p>Вкладку можно закрыть.</p>
+  </section>
+</body>
+</html>
