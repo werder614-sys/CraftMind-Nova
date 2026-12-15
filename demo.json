@@ -1,0 +1,1 @@
+[{"id":"a","name":"Demo A","targets":[{"minecraft":"1.20.1","loader":"forge"},{"minecraft":"1.21.1","loader":"fabric"}]},{"id":"b","name":"Demo B","targets":[{"minecraft":"1.20.1","loader":"forge"}]}]

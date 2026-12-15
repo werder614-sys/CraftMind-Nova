@@ -1,1 +1,6 @@
-# CraftMind-Nova
+# CRAFTMIND nova — Go foundation 0.1.0
+
+Dependency-free Go core and JSON CLI. Run `go test ./...`, `go vet ./...`, `go run ./cmd/craftmind < demo.json` (cmd or Unix shell). Windows binary: `craftmind-cli.exe < demo.json` in cmd.exe. Input is an array of mods with unique IDs and explicit Minecraft/loader pairs. Results rank by number of available mods; ties use lexical ordering, not release recency. Duplicate target pairs do not inflate counts. No dependency resolution, live APIs, Wails GUI or runtime compatibility checks yet. Go 1.23.2 Linux tests and vet passed; Windows amd64 cross-build succeeded but was not executed on Windows. License not yet chosen.
+
+## v0.2.0 preview
+Windows x64 download-only CLI. Commands: `craftmind search sodium`, `craftmind versions sodium`, `craftmind catalog`, `craftmind install game 1.21.1`, `craftmind loader game 1.21.1 fabric 0.16.10` (example loader version). Quilt uses `quilt` instead. Install vanilla first. No Java installation, native extraction, Forge/NeoForge processors, authentication or launch yet. Sequential downloads; no progress UI. Live API unavailable in build environment. Use a fresh directory, not an existing launcher installation. Tests: go test ./...; go vet ./... .
