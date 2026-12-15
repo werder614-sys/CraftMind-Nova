@@ -199,6 +199,14 @@ func commandArgs(game install.Game, root, natives string, player auth.Identity, 
 	if err := validateJVM(jvm, libs); err != nil {
 		return nil, 0, err
 	}
+	// BootstrapLauncher must ignore the unpatched client by its actual
+	// filename. Nova shares <mc>.jar between child profiles instead of
+	// renaming it to <loader-id>.jar like the official launcher.
+	for i, arg := range jvm {
+		if strings.HasPrefix(arg, "-DignoreList=") {
+			jvm[i] = strings.ReplaceAll(arg, "${version_name}.jar", filepath.Base(game.Client))
+		}
+	}
 	client, err := expand(p.Arguments.Game, host, features)
 	if err != nil {
 		return nil, 0, err

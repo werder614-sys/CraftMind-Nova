@@ -218,9 +218,11 @@ func (p *plan) readInstaller(ctx context.Context, mc, kind, ver string) (Profile
 	}
 	// Only import the client outputs declared by this installer. Do not copy
 	// launcher accounts, options, profiles or arbitrary files from staging.
-	for _, key := range []string{"PATCHED", "MC_EXTRA"} {
+	// NeoForge's production client combines its patch with both the
+	// remapped Minecraft classes (MC_SRG) and resources (MC_EXTRA).
+	for _, key := range []string{"PATCHED", "MC_EXTRA", "MC_SRG"} {
 		value := manifest.Data[key].Client
-		if value == "" && key == "MC_EXTRA" {
+		if value == "" && key != "PATCHED" && kind == "forge" {
 			continue
 		}
 		if !strings.HasPrefix(value, "[") || !strings.HasSuffix(value, "]") {
@@ -228,7 +230,7 @@ func (p *plan) readInstaller(ctx context.Context, mc, kind, ver string) (Profile
 		}
 		coord := value[1 : len(value)-1]
 		if key == "PATCHED" && !strings.HasPrefix(coord, loaders[kind].Artifact+":") ||
-			key == "MC_EXTRA" && !strings.HasPrefix(coord, "net.minecraft:client:") {
+			key != "PATCHED" && !strings.HasPrefix(coord, "net.minecraft:client:") {
 			return Profile{}, errors.New("unexpected patched library")
 		}
 		name, err := maven(coord)

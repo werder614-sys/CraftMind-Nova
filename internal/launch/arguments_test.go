@@ -25,6 +25,8 @@ func testGame(t *testing.T, kind string) install.Game {
 	}
 	profile.MainClass = map[string]string{"vanilla": "net.minecraft.client.main.Main", "fabric": "net.fabricmc.loader.impl.launch.knot.KnotClient", "quilt": "org.quiltmc.loader.impl.launch.knot.KnotClient", "forge": "net.minecraftforge.bootstrap.ForgeBootstrap", "neoforge": "cpw.mods.bootstraplauncher.BootstrapLauncher"}[kind]
 	if kind == "neoforge" {
+		profile.ID = "neoforge-21.1.268"
+		profile.Arguments.JVM = append(profile.Arguments.JVM, json.RawMessage(`"-DignoreList=client-extra,${version_name}.jar"`))
 		for _, arg := range []string{"-DlibraryDirectory=${library_directory}", "-p", "${library_directory}/bootstrap.jar", "--add-modules", "ALL-MODULE-PATH", "--add-opens", "java.base/java.util.jar=cpw.mods.securejarhandler"} {
 			b, _ := json.Marshal(arg)
 			profile.Arguments.JVM = append(profile.Arguments.JVM, b)
@@ -67,6 +69,9 @@ func TestCommandEachLoader(t *testing.T) {
 				}
 				if slices.Contains(args, "--launchTarget") != (kind == "forge" || kind == "neoforge") {
 					t.Fatal(args)
+				}
+				if kind == "neoforge" && !slices.Contains(args, "-DignoreList=client-extra,1.21.1.jar") {
+					t.Fatal("unpatched jar visible to module layer")
 				}
 			}
 		})

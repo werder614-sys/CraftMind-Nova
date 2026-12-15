@@ -56,7 +56,8 @@ func (c *console) line(stream, s string) {
 		case "forge":
 			c.confirmed = strings.Contains(s, "Forge mod loading, version "+c.info.Version)
 		case "neoforge":
-			c.confirmed = strings.Contains(s, "NeoForge mod loading, version "+c.info.Version)
+			c.confirmed = strings.Contains(s, "NeoForge mod loading, version "+c.info.Version) ||
+				strings.Contains(s, "NeoForge "+c.info.Version+" (neoforge)")
 		}
 	}
 	message := "[" + stream + "] " + s

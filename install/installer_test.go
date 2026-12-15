@@ -41,7 +41,12 @@ func syntheticInstaller(t *testing.T, in *clientInstaller, version string) strin
 	var data bytes.Buffer
 	z := zip.NewWriter(&data)
 	coord := loaders[in.kind].Artifact + ":" + version + ":client"
-	manifest := map[string]any{"spec": 1, "version": in.id, "minecraft": in.mc, "json": "/version.json", "data": map[string]any{"PATCHED": map[string]string{"client": "[" + coord + "]"}}}
+	dataFiles := map[string]any{"PATCHED": map[string]string{"client": "[" + coord + "]"}}
+	if in.kind == "neoforge" {
+		dataFiles["MC_EXTRA"] = map[string]string{"client": "[net.minecraft:client:1.21.1-build:extra]"}
+		dataFiles["MC_SRG"] = map[string]string{"client": "[net.minecraft:client:1.21.1-build:srg]"}
+	}
+	manifest := map[string]any{"spec": 1, "version": in.id, "minecraft": in.mc, "json": "/version.json", "data": dataFiles}
 	child := Profile{ID: in.id, InheritsFrom: in.mc, MainClass: loaders[in.kind].Main}
 	child.Libraries = []Library{{Name: coord}}
 	child.Libraries[0].Downloads.Artifact.Path, _ = maven(coord)
@@ -91,7 +96,11 @@ func TestOfficialInstallerStagingAndRepair(t *testing.T) {
 				t.Fatal(child, err)
 			}
 			in = p.installer
-			if len(in.outputs) != 1 {
+			want := 1
+			if kind == "neoforge" {
+				want = 3
+			}
+			if len(in.outputs) != want {
 				t.Fatal(in.outputs)
 			}
 			stage := "isolated"
@@ -108,6 +117,11 @@ func TestOfficialInstallerStagingAndRepair(t *testing.T) {
 			}
 			if err := in.publish(t.Context(), root, stage); err == nil {
 				t.Fatal("empty installer output accepted")
+			}
+			for name := range in.outputs {
+				if err := writeBytes(root, stage+"/"+name, []byte(archive)); err != nil {
+					t.Fatal(err)
+				}
 			}
 			for name := range in.outputs {
 				if err := writeBytes(root, stage+"/"+name, []byte("invalid")); err != nil {
