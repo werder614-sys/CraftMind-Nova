@@ -138,7 +138,10 @@ func (p *plan) run(ctx context.Context) error {
 	}
 	p.stage("installing")
 	if p.profilePath != "" {
-		return writeBytes(p.root, p.profilePath, p.profile)
+		if err := writeBytes(p.root, p.profilePath, p.profile); err != nil {
+			return err
+		}
+		return writeBytes(p.root, profileReceipt(p.profilePath), checksum(p.profile))
 	}
 	return nil
 }

@@ -2,7 +2,6 @@ package install
 
 import (
 	"context"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -170,103 +169,25 @@ func (plan *plan) metadata(ctx context.Context, t transfer, dest any) error {
 	return json.Unmarshal(data, dest)
 }
 
-func (plan *plan) vanilla(ctx context.Context, id string) error {
-	if !valid(id) {
-		return fmt.Errorf("invalid version")
+func (p *plan) vanilla(ctx context.Context, id string) error {
+	base, err := p.readBase(ctx, id, false)
+	if err != nil {
+		return err
 	}
-	m, e := Catalog(ctx)
-	if e != nil {
-		return e
+	if err = p.payload(ctx, base); err != nil {
+		return err
 	}
-	for _, v := range m.Versions {
-		if v.ID != id {
-			continue
-		}
-		p := "versions/" + id + "/" + id + ".json"
-		var x Profile
-		if e = plan.metadata(ctx, transfer{p, v.URL, v.SHA1, 0}, &x); e != nil {
-			return e
-		}
-		if x.ID != id {
-			return fmt.Errorf("unexpected game profile %q", x.ID)
-		}
-		client := x.Downloads.Client
-		if e = plan.add(transfer{"versions/" + id + "/" + id + ".jar", client.URL, client.SHA1, client.Size}); e != nil {
-			return e
-		}
-		if e = plan.libs(x.Libraries); e != nil {
-			return e
-		}
-		if !valid(x.AssetIndex.ID) {
-			return fmt.Errorf("invalid asset index")
-		}
-		p = "assets/indexes/" + x.AssetIndex.ID + ".json"
-		var a struct {
-			Objects map[string]struct {
-				Hash string
-				Size int64
-			}
-		}
-		if e = plan.metadata(ctx, transfer{p, x.AssetIndex.URL, x.AssetIndex.SHA1, x.AssetIndex.Size}, &a); e != nil {
-			return e
-		}
-		if a.Objects == nil {
-			return fmt.Errorf("missing asset list")
-		}
-		for _, o := range a.Objects {
-			if len(o.Hash) != 40 {
-				return fmt.Errorf("invalid asset hash")
-			}
-			if _, e = hex.DecodeString(o.Hash); e != nil {
-				return e
-			}
-			p = o.Hash[:2] + "/" + o.Hash
-			if e = plan.add(transfer{"assets/objects/" + p, "https://resources.download.minecraft.net/" + p, o.Hash, o.Size}); e != nil {
-				return e
-			}
-		}
-		return nil
-	}
-	return fmt.Errorf("unknown version %s", id)
+	return p.libs(base.Libraries)
 }
+
 func Loader(ctx context.Context, root, mc, kind, ver string) error {
 	return runPlan(ctx, root, nil, func(p *plan) error { return p.loader(ctx, mc, kind, ver) })
 }
 
-func loaderBase(kind string) (string, error) {
-	switch kind {
-	case "fabric":
-		return "https://meta.fabricmc.net/v2", nil
-	case "quilt":
-		return "https://meta.quiltmc.org/v3", nil
-	default:
-		return "", fmt.Errorf("loader %s not implemented", kind)
-	}
-}
-
-func (plan *plan) loader(ctx context.Context, mc, kind, ver string) error {
-	if !valid(mc) || !valid(ver) {
-		return fmt.Errorf("invalid version")
-	}
-	base, err := loaderBase(kind)
+func (p *plan) loader(ctx context.Context, mc, kind, ver string) error {
+	child, err := p.readLoader(ctx, mc, kind, ver, false)
 	if err != nil {
 		return err
 	}
-	var raw json.RawMessage
-	if e := JSON(ctx, base+"/versions/loader/"+url.PathEscape(mc)+"/"+url.PathEscape(ver)+"/profile/json", &raw); e != nil {
-		return e
-	}
-	var p Profile
-	if e := json.Unmarshal(raw, &p); e != nil {
-		return e
-	}
-	if !valid(p.ID) || p.ID == mc || p.InheritsFrom != mc {
-		return fmt.Errorf("invalid profile ID")
-	}
-	if e := plan.libs(p.Libraries); e != nil {
-		return e
-	}
-	plan.profile = raw
-	plan.profilePath = "versions/" + p.ID + "/" + p.ID + ".json"
-	return nil
+	return p.libs(child.Libraries)
 }
