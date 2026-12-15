@@ -36,7 +36,8 @@ func providerURL(raw string) bool {
 	switch strings.ToLower(u.Host) {
 	case "piston-meta.mojang.com", "piston-data.mojang.com", "launchermeta.mojang.com", "launcher.mojang.com",
 		"resources.download.minecraft.net", "libraries.minecraft.net", "meta.fabricmc.net", "maven.fabricmc.net",
-		"meta.quiltmc.org", "maven.quiltmc.org", "repo.maven.apache.org", "repo1.maven.org", "api.modrinth.com", "cdn.modrinth.com":
+		"meta.quiltmc.org", "maven.quiltmc.org", "repo.maven.apache.org", "repo1.maven.org", "api.modrinth.com", "cdn.modrinth.com",
+		"maven.minecraftforge.net", "maven.neoforged.net":
 		return true
 	}
 	return false
@@ -181,7 +182,14 @@ func (p *plan) vanilla(ctx context.Context, id string) error {
 }
 
 func Loader(ctx context.Context, root, mc, kind, ver string) error {
-	return runPlan(ctx, root, nil, func(p *plan) error { return p.loader(ctx, mc, kind, ver) })
+	return runPlan(ctx, root, nil, func(p *plan) error {
+		if isInstaller(kind) {
+			if err := p.vanilla(ctx, mc); err != nil {
+				return err
+			}
+		}
+		return p.loader(ctx, mc, kind, ver)
+	})
 }
 
 func (p *plan) loader(ctx context.Context, mc, kind, ver string) error {

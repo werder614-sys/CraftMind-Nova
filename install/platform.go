@@ -105,6 +105,12 @@ func (p *plan) libraries(libs []Library, host Platform) ([]LibraryFile, error) {
 			if err := add(f, native, true); err != nil {
 				return nil, err
 			}
+		} else if f.Path != "" {
+			// A patched Forge client is produced by the official installer.
+			if p.installer == nil || p.installer.outputs["libraries/"+f.Path] == nil {
+				return nil, fmt.Errorf("unknown generated library %s", lib.Name)
+			}
+			files = append(files, LibraryFile{Path: "libraries/" + f.Path, Classpath: true})
 		}
 		if n := lib.Natives[host.OS]; n != "" {
 			bits := "64"

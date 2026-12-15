@@ -28,6 +28,9 @@ type plan struct {
 	profilePath string
 	profile     []byte
 	report      func(Progress)
+	javaPath    string
+	requirement JavaVersion
+	installer   *clientInstaller
 
 	mu       sync.Mutex
 	progress Progress
@@ -137,6 +140,14 @@ func (p *plan) run(ctx context.Context) error {
 		return err
 	}
 	p.stage("installing")
+	if p.installer != nil {
+		if err := p.installer.finish(ctx, p); err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
 	if p.profilePath != "" {
 		if err := writeBytes(p.root, p.profilePath, p.profile); err != nil {
 			return err

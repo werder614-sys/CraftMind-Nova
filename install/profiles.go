@@ -20,9 +20,11 @@ type loaderSpec struct {
 }
 
 var loaders = map[string]loaderSpec{
-	"vanilla": {"", "net.minecraft.client.main.Main", ""},
-	"fabric":  {"https://meta.fabricmc.net/v2", "net.fabricmc.loader.impl.launch.knot.KnotClient", "net.fabricmc:fabric-loader"},
-	"quilt":   {"https://meta.quiltmc.org/v3", "org.quiltmc.loader.impl.launch.knot.KnotClient", "org.quiltmc:quilt-loader"},
+	"vanilla":  {"", "net.minecraft.client.main.Main", ""},
+	"fabric":   {"https://meta.fabricmc.net/v2", "net.fabricmc.loader.impl.launch.knot.KnotClient", "net.fabricmc:fabric-loader"},
+	"quilt":    {"https://meta.quiltmc.org/v3", "org.quiltmc.loader.impl.launch.knot.KnotClient", "org.quiltmc:quilt-loader"},
+	"forge":    {"https://maven.minecraftforge.net/net/minecraftforge/forge", "net.minecraftforge.bootstrap.ForgeBootstrap", "net.minecraftforge:forge"},
+	"neoforge": {"https://maven.neoforged.net/releases/net/neoforged/neoforge", "cpw.mods.bootstraplauncher.BootstrapLauncher", "net.neoforged:neoforge"},
 }
 
 func loaderBase(kind string) (string, error) {
@@ -79,6 +81,7 @@ func (p *plan) readBase(ctx context.Context, id string, cached bool) (Profile, e
 	if x.ID != id || x.InheritsFrom != "" {
 		return Profile{}, errors.New("invalid base game profile")
 	}
+	p.requirement = x.JavaVersion
 	return x, nil
 }
 
@@ -121,6 +124,9 @@ func (p *plan) payload(ctx context.Context, x Profile) error {
 func (p *plan) readLoader(ctx context.Context, mc, kind, ver string, cached bool) (Profile, error) {
 	if !valid(mc) || !valid(ver) {
 		return Profile{}, errors.New("invalid loader version")
+	}
+	if isInstaller(kind) {
+		return p.readInstaller(ctx, mc, kind, ver)
 	}
 	base, err := loaderBase(kind)
 	if err != nil {
@@ -205,7 +211,7 @@ type Game struct {
 // Prepare checks the cached profiles, client, shared assets and libraries.
 // It does not re-select mod versions, edit worlds or require live catalogs
 // once metadata has been pinned by a successful installation.
-func Prepare(ctx context.Context, dir, name string, report func(Progress)) (Game, error) {
+func Prepare(ctx context.Context, dir, name, javaPath string, report func(Progress)) (Game, error) {
 	i, err := Installed(dir, name)
 	if err != nil {
 		return Game{}, err
@@ -215,6 +221,7 @@ func Prepare(ctx context.Context, dir, name string, report func(Progress)) (Game
 	}
 	game := Game{Instance: i, Directory: filepath.Join(dir, "instances", name), Client: clientPath(i.MC)}
 	err = runPlan(ctx, dir, report, func(p *plan) error {
+		p.javaPath = javaPath
 		if err := ensureInstanceDirs(p.root, "instances/"+name); err != nil {
 			return err
 		}

@@ -26,7 +26,7 @@ func TestPrepareCachedGameAndRepair(t *testing.T) {
 				t.Errorf("unexpected network request on Play: %s", r.URL)
 				return nil, errors.New("offline")
 			})
-			game, err := Prepare(t.Context(), r.Root, r.Name, func(p Progress) {
+			game, err := Prepare(t.Context(), r.Root, r.Name, "", func(p Progress) {
 				if p.Received != 0 {
 					t.Error("redownloaded game files")
 				}
@@ -46,7 +46,7 @@ func TestPrepareCachedGameAndRepair(t *testing.T) {
 				if err := os.WriteFile(file, []byte("bad"), 0600); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := Prepare(t.Context(), r.Root, r.Name, nil); err != nil {
+				if _, err := Prepare(t.Context(), r.Root, r.Name, "", nil); err != nil {
 					t.Fatal(err)
 				}
 				if b, err := os.ReadFile(file); err != nil || string(b) == "bad" {
@@ -57,13 +57,13 @@ func TestPrepareCachedGameAndRepair(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(r.Root, profilePath(game.Profile.ID)), []byte("corrupt"), 0600); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := Prepare(t.Context(), r.Root, r.Name, nil); err != nil {
+				if _, err := Prepare(t.Context(), r.Root, r.Name, "", nil); err != nil {
 					t.Fatal(err)
 				}
 			}
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
-			if _, err := Prepare(ctx, r.Root, r.Name, nil); !errors.Is(err, context.Canceled) {
+			if _, err := Prepare(ctx, r.Root, r.Name, "", nil); !errors.Is(err, context.Canceled) {
 				t.Fatal(err)
 			}
 		})

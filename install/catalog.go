@@ -29,6 +29,9 @@ func LoaderVersions(ctx context.Context, mc, kind string) ([]string, error) {
 	if !valid(mc) {
 		return nil, fmt.Errorf("invalid Minecraft version")
 	}
+	if isInstaller(kind) {
+		return installerVersions(ctx, mc, kind)
+	}
 	base, err := loaderBase(kind)
 	if err != nil {
 		return nil, err

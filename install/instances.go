@@ -15,6 +15,7 @@ import (
 type Request struct {
 	Root, Name, MC, Loader, Version string
 	Mods                            bool
+	JavaPath                        string `json:",omitempty"`
 }
 
 type Instance struct {
@@ -42,7 +43,7 @@ func (r Request) Validate() error {
 		return fmt.Errorf("invalid Minecraft version")
 	}
 	switch r.Loader {
-	case "fabric", "quilt":
+	case "fabric", "quilt", "forge", "neoforge":
 		if !valid(r.Version) {
 			return fmt.Errorf("choose a loader version")
 		}
@@ -217,6 +218,7 @@ func Install(ctx context.Context, r Request, report func(Progress)) error {
 			mods = dir + "/mods"
 		}
 		return withPlan(ctx, root, report, func(p *plan) error {
+			p.javaPath = r.JavaPath
 			return p.prepare(ctx, r.MC, r.Loader, r.Version, mods)
 		})
 	}()
