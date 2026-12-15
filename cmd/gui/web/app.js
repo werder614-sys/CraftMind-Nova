@@ -3,22 +3,28 @@
 const $ = id => document.getElementById(id);
 const numbers = new Intl.NumberFormat("ru-RU");
 const mib = new Intl.NumberFormat("ru-RU", {minimumFractionDigits: 2, maximumFractionDigits: 2});
-const loaders = {fabric: "Fabric", quilt: "Quilt", vanilla: "Vanilla"};
+const loaders = {fabric: "Fabric", quilt: "Quilt", forge: "Forge", neoforge: "NeoForge", vanilla: "Vanilla"};
 const labels = {
   installed: "Установлена", installing: "Не завершена", error: "Ошибка",
   canceled: "Отменена", unreadable: "Ошибка чтения"
 };
 const phases = {
   preparing: "Получаем метаданные…", checking: "Проверяем кэш…",
-  downloading: "Загружаем файлы…", installing: "Сохраняем сборку…"
+  downloading: "Загружаем файлы…", installing: "Сохраняем сборку…",
+  processing: "Работает установщик загрузчика…", java: "Проверяем Java…",
+  "java-preparing": "Подбираем Java…", "java-checking": "Проверяем файлы Java…",
+  "java-downloading": "Загружаем Java…", "java-installing": "Устанавливаем Java…",
+  natives: "Готовим библиотеки…", starting: "Запускаем игру…", running: "Игра запущена"
 };
 const results = {
-  installed: "Файлы установлены", canceled: "Установка отменена", error: "Ошибка установки"
+  installed: "Файлы установлены", canceled: "Операция отменена", error: "Ошибка",
+  ready: "Сборка готова к запуску", exited: "Игра завершена", stopped: "Игра остановлена"
 };
 let ready = false, busy = false, sending = false, closed = false;
 let catalogLoading = false, versionsLoading = false, refreshing = false;
 let versionRequest = 0, libraryRequest = 0, pollTimer;
 let instances = [];
+let running = false, scanning = false, libraryRoot = "";
 
 async function api(url, data) {
   const options = data === undefined ? {} : {
@@ -47,14 +53,15 @@ function values() {
   return {
     Name: $("name").value.trim(), Root: $("root").value.trim(), MC: $("mc").value,
     Loader: loader, Version: loader === "vanilla" ? "" : $("ver").value,
-    Mods: loader === "fabric" && $("mods").checked
+    Mods: loader === "fabric" && $("mods").checked, JavaPath: $("javaPath").value.trim()
   };
 }
 
 function controls() {
   const r = values();
-  const locked = !ready || busy || sending || closed;
+  const locked = !ready || busy || sending || closed || scanning;
   $("fields").disabled = locked;
+  $("playFields").disabled = locked;
   $("quit").disabled = busy || sending || closed;
   $("refresh").disabled = locked || refreshing;
   $("catalog").disabled = catalogLoading;
@@ -63,7 +70,7 @@ function controls() {
     !r.Name || !r.Root || !r.MC || (r.Loader !== "vanilla" && !r.Version);
   $("action").textContent = instances.some(i => i.Name === r.Name) ? "Проверить и дозагрузить" : "Установить сборку";
   for (const button of $("instances").querySelectorAll("button")) {
-    button.disabled = locked || button.dataset.invalid === "true";
+    button.disabled = locked || libraryRoot !== r.Root || button.dataset.invalid === "true";
   }
 }
 
@@ -84,7 +91,7 @@ async function versions(preferred) {
   $("ver").replaceChildren(new Option(vanilla ? "Без загрузчика" : "Получаем версии…", ""));
   controls();
   if (vanilla) return;
-  const sample = MC === "1.21.1" && Loader === "fabric" ? "0.16.10" : "";
+  const sample = MC === "1.21.1" ? {fabric: "0.16.10", quilt: "0.30.0", forge: "52.1.21", neoforge: "21.1.268"}[Loader] : "";
   try {
     const ids = await api("/loaders?" + new URLSearchParams({mc: MC, loader: Loader}));
     if (id !== versionRequest) return;
@@ -162,9 +169,30 @@ function showLibrary(items) {
     const state = document.createElement("span");
     state.dataset.state = item.Status;
     state.textContent = labels[item.Status] || "Неизвестно";
-    row.append(text, state);
+    text.append(state);
+    row.append(text);
     row.onclick = () => choose(item);
-    $("instances").append(row);
+    const entry = document.createElement("div");
+    entry.className = "entry";
+    entry.append(row);
+    if (item.Status === "installed" && row.dataset.invalid !== "true") {
+      const actions = document.createElement("div");
+      actions.className = "game-actions";
+      const play = document.createElement("button");
+      play.className = "play";
+      play.innerHTML = '<svg aria-hidden="true"><use href="#play-icon"/></svg>Играть';
+      play.setAttribute("aria-label", "Играть · " + item.Name);
+      play.onclick = () => runGame(item, false);
+      const check = document.createElement("button");
+      check.className = "text-button";
+      check.textContent = "Проверить";
+      check.title = "Подготовить сборку без запуска игры";
+      check.setAttribute("aria-label", "Проверить · " + item.Name);
+      check.onclick = () => runGame(item, true);
+      actions.append(play, check);
+      entry.append(actions);
+    }
+    $("instances").append(entry);
   }
 }
 
@@ -178,7 +206,10 @@ async function refresh() {
   try {
     if (!Root) throw new Error("Укажите полностью путь к папке данных.");
     const items = await api("/instances", {Root});
-    if (id === libraryRequest) showLibrary(items);
+    if (id === libraryRequest) {
+      libraryRoot = Root;
+      showLibrary(items);
+    }
   } catch (e) {
     if (id === libraryRequest) $("instances").textContent = e.message;
   } finally {
@@ -193,12 +224,20 @@ function display(s) {
   const p = s.Overall;
   const previouslyBusy = busy;
   busy = s.Busy;
+  running = Boolean(s.PID);
+  const launch = s.Action === "play" || s.Action === "check";
+  $("jobTitle").textContent = {install: "Установка", check: "Проверка", play: "Игра"}[s.Action] || "Состояние";
   $("cancel").hidden = !busy;
-  $("cancel").disabled = s.Canceling || p.Phase === "installing";
+  $("cancel").textContent = running ? "Остановить игру" : "Отменить";
+  $("cancel").disabled = s.Canceling;
   $("status").dataset.state = s.Result;
-  $("status").textContent = busy ? (s.Canceling ? "Останавливаем…" : phases[p.Phase] || "Подготовка…") : results[s.Result] || "Ожидание";
-  const complete = s.Result === "installed";
-  const preparing = !p.Phase || p.Phase === "preparing" || p.Phase === "checking";
+  let state = busy ? (s.Canceling ? "Останавливаем…" : phases[p.Phase] || "Подготовка…") : results[s.Result] || "Ожидание";
+  if (s.Outcome?.Started) state += " · Код " + s.Outcome.ExitCode;
+  $("status").textContent = state;
+  const complete = ["installed", "ready", "exited"].includes(s.Result);
+  const preparing = !p.Phase || !["downloading", "java-downloading", "installing", "java-installing"].includes(p.Phase);
+  const showBar = !running && (busy || (s.Action === "install" && complete));
+  for (const id of ["progress", "percent", "counts"]) $(id).hidden = !showBar;
   const pending = busy && (preparing || p.Unknown);
   const fraction = p.Total > 0 ? Math.min(1, p.Received / p.Total) : 0;
   const percent = complete ? 100 : Math.min(99, Math.floor(fraction * 100));
@@ -207,18 +246,96 @@ function display(s) {
   $("percent").textContent = pending ? "…" : percent + "%";
   $("files").textContent = numbers.format(p.Done) + " / " + numbers.format(p.Count);
   $("cached").textContent = numbers.format(p.Cached);
-  let detail = "Загрузка ещё не началась";
-  if (preparing && busy) detail = s.Request.Name;
+  let detail = "Установите сборку или выберите готовую.";
+  if (launch && s.Game) {
+    let tag = loaders[s.Game.Loader] + " " + s.Game.Version;
+    if (s.LoaderConfirmed) tag += " активен";
+    detail = [s.Request.Name, tag.trim(), "Java " + s.Game.Java, s.Game.MemoryMiB + " МиБ"].join(" · ");
+    if (running) detail += " · PID " + s.PID;
+    if (s.Outcome?.CrashReport) detail += " · " + s.Outcome.CrashReport;
+  } else if (preparing && s.Request.Name) detail = s.Request.Name;
   else if (complete && p.Total === 0) detail = "Все файлы уже в кэше";
   else if (!preparing) detail = mib.format(p.Received / 1048576) + " / " +
     (p.Unknown ? "?" : mib.format(p.Total / 1048576)) + " МиБ" + (p.Unknown ? " · Уточняем размер" : "");
   $("detail").textContent = detail;
   $("path").textContent = busy ? p.Path : "";
   $("path").title = $("path").textContent;
-  $("log").textContent = s.Log?.length ? s.Log.join("\n") : "Здесь появятся этапы установки.";
+  feedback("diagnostic", s.Error, Boolean(s.Error));
+  const log = $("log");
+  const follow = log.scrollTop + log.clientHeight >= log.scrollHeight - 24;
+  const body = s.Log?.length ? s.Log.join("\n") : "Здесь появятся сообщения лаунчера и игры.";
+  if (log.textContent !== body) {
+    log.textContent = body;
+    if (follow) log.scrollTop = log.scrollHeight;
+  }
   if (s.Result === "error") $("journal").open = true;
   controls();
   if (previouslyBusy && !busy) refresh();
+}
+
+function memoryLimit(memory) {
+  $("memory").max = memory.Max;
+  $("memoryHint").textContent = "Доступно до " + numbers.format(memory.Max) + " МиБ";
+}
+
+$("javaPath").oninput = () => {
+  $("javaSummary").textContent = $("javaPath").value.trim() ? "Java · Свой путь" : "Java · Автоматически";
+};
+$("findJava").onclick = async () => {
+  scanning = true;
+  controls();
+  feedback("javaMessage", "Проверяем установленные версии Java…");
+  $("javaList").hidden = true;
+  try {
+    const data = await api("/java", {});
+    memoryLimit(data.Memory);
+    const list = data.Runtimes || [];
+    if (list.length) {
+      $("javaList").replaceChildren(new Option("Выбрать Java…", ""), ...list.map(j => new Option(j.Version + " · " + j.Arch + " · " + j.Path, j.Path)));
+      $("javaList").hidden = false;
+      feedback("javaMessage", "Найдено версий Java — " + list.length + ".");
+    } else feedback("javaMessage", "Системная Java не найдена. При запуске лаунчер проверит кэш и при необходимости загрузит Java.");
+  } catch (e) {
+    feedback("javaMessage", e.message, true);
+  } finally {
+    scanning = false;
+    controls();
+  }
+};
+$("javaList").onchange = () => {
+  $("javaPath").value = $("javaList").value;
+  $("javaPath").oninput();
+};
+
+async function runGame(item, check) {
+  if (busy || sending || scanning || libraryRoot !== values().Root) return;
+  feedback("playError");
+  if (!$("nickname").checkValidity()) {
+    feedback("playError", "Введите от 3 до 16 латинских букв, цифр или знаков подчёркивания.", true);
+    $("nickname").focus();
+    return;
+  }
+  if (!$("memory").checkValidity()) {
+    feedback("playError", "Укажите объём памяти от 1 024 до " + numbers.format($("memory").max) + " МиБ.", true);
+    $("memory").focus();
+    return;
+  }
+  sending = true;
+  controls();
+  try {
+    const {Root, JavaPath} = values();
+    display(await api(check ? "/check" : "/play", {
+      Root, Name: item.Name, JavaPath, Nickname: $("nickname").value, MemoryMiB: $("memory").valueAsNumber
+    }));
+    if (busy) schedule();
+    $("jobTitle").scrollIntoView({block: "nearest"});
+  } catch (e) {
+    feedback("playError", e.message, true);
+    await poll();
+  } finally {
+    sending = false;
+    controls();
+  }
 }
 
 function schedule(delay = 450) {
@@ -261,9 +378,10 @@ $("settings").onsubmit = async event => {
 };
 
 $("cancel").onclick = async () => {
+  if (running && !confirm("Остановить Minecraft? Сначала сохраните мир. Если игра не ответит за 15 секунд, процесс завершится принудительно.")) return;
   $("cancel").disabled = true;
   try {
-    await api("/cancel", {});
+    display(await api(running ? "/stop" : "/cancel", {}));
   } catch (e) {
     feedback("error", e.message, true);
   }
@@ -298,9 +416,11 @@ $("root").oninput = $("name").oninput = controls;
 async function init() {
   try {
     const [settings, status] = await Promise.all([api("/settings"), api("/status")]);
-    $("build").textContent = "v" + settings.Version.split("-")[0] + " · реконструкция";
+    $("build").textContent = "v" + settings.Version;
     $("build").title = settings.Version;
     $("root").value = status.Request.Root || settings.Root;
+    memoryLimit(settings.Memory);
+    $("memory").value = settings.Memory.Default;
     if (status.Request.Name) choose(status.Request);
     else versions();
     ready = true;
