@@ -28,6 +28,9 @@ type plan struct {
 	profilePath string
 	profile     []byte
 	report      func(Progress)
+	javaPath    string
+	requirement JavaVersion
+	installer   *clientInstaller
 
 	mu       sync.Mutex
 	progress Progress
@@ -137,8 +140,19 @@ func (p *plan) run(ctx context.Context) error {
 		return err
 	}
 	p.stage("installing")
+	if p.installer != nil {
+		if err := p.installer.finish(ctx, p); err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
 	if p.profilePath != "" {
-		return writeBytes(p.root, p.profilePath, p.profile)
+		if err := writeBytes(p.root, p.profilePath, p.profile); err != nil {
+			return err
+		}
+		return writeBytes(p.root, profileReceipt(p.profilePath), checksum(p.profile))
 	}
 	return nil
 }
@@ -163,6 +177,19 @@ func (p *plan) libraryMetadata(ctx context.Context) error {
 		}
 		wg.Go(func() {
 			defer func() { <-slots }()
+			// Old Fabric and Quilt profiles omit digests. Remember the
+			// provider's checksum so subsequent offline starts can verify
+			// the artifact without a Maven HEAD or checksum request.
+			if f.digest == "" {
+				if b, err := readSmall(p.root, f.receipt()+".sha1", 40); err == nil && len(b) == 40 {
+					if _, err := hex.DecodeString(string(b)); err == nil {
+						f.digest = string(b)
+					}
+				}
+			}
+			if ok, _ := f.cached(probe, p.root); ok {
+				return
+			}
 			if f.size == 0 {
 				if res, err := request(probe, http.MethodHead, f.url); err == nil {
 					res.Body.Close()
@@ -179,6 +206,7 @@ func (p *plan) libraryMetadata(ctx context.Context) error {
 					if err == nil && len(fields) > 0 && len(fields[0]) == 40 {
 						if _, err := hex.DecodeString(fields[0]); err == nil {
 							f.digest = fields[0]
+							_ = writeBytes(p.root, f.receipt()+".sha1", []byte(f.digest))
 						}
 					}
 				}

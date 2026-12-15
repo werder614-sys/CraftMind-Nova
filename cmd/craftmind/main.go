@@ -29,7 +29,7 @@ func main() {
 		case a[0] == "loader" && len(a) == 5:
 			e = install.Loader(ctx, a[1], a[2], a[3], a[4])
 		default:
-			e = fmt.Errorf("usage: demo ROOT | search QUERY | versions ID | catalog | install ROOT MC | loader ROOT MC fabric|quilt VERSION")
+			e = fmt.Errorf("usage: demo ROOT | search QUERY | versions ID | catalog | install ROOT MC | loader ROOT MC fabric|quilt|forge|neoforge VERSION")
 		}
 		if e != nil {
 			fmt.Fprintln(os.Stderr, e)

@@ -2,38 +2,27 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md)
 
-The first goal is to launch an existing installation. The longer-term goal is to build a pack from a list of mods before asking the player to choose a Minecraft version or loader.
+## v0.3.0 · Launch Engine checkpoint
 
-## Current installation preview
+The [reconstructed installer](CHANGELOG.md) now supports Java discovery and provisioning, isolated game instances, cache validation, demo launch and a process console. Vanilla, Fabric, Quilt, Forge and NeoForge reached the demo menu in the [Linux test matrix](README.md#tested-game-configurations). The original v0.2.4 source remains unavailable.
 
-The [reconstructed installer](CHANGELOG.md) uses the original v0.2.0 Go code. It can install game files, list named instances and reuse their shared cache. The original v0.2.4 source remains unavailable.
-
-Before building the launch engine, test the [Nova Test setup](README.md#try-nova-test-on-windows-x64) on a Windows computer with a standard user account. Check cancellation, retry and cache reuse. Use a copy of an earlier data folder to verify that existing worlds and settings survive an upgrade.
-
-## v0.2.5 · First Launch
-
-| Planned work | How to check it |
-| --- | --- |
-| Java runtime | Read the required Java version from Minecraft metadata. Verify and reuse a runtime for the operating system and architecture. Nova Test needs Java 21. Other versions may differ. |
-| Launch engine | Resolve inherited version settings, loader libraries and native files. Start Java in the selected instance and report failures in a log with secrets removed. |
-| Microsoft sign-in | Use the system browser, check game ownership and retrieve the player profile. Explain when sign-in is unavailable. Follow the [privacy requirements](PRIVACY.md). |
-| Play action | Start an installed instance with visible progress. Reuse valid downloads and leave saves and settings intact. |
-
-Minecraft Services API approval is unconfirmed. Runtime and launch tests can proceed with mock services while access is pending. A live test requires an account entitled to play Minecraft: Java Edition.
+## Next verification milestones
 
 ### Windows acceptance test
 
-1. Open **Nova Test** with Minecraft 1.21.1, Fabric Loader 0.16.10, Fabric API and Sodium already installed.
-2. Sign in through the Microsoft prompt in the system browser and select **Play** in nova.
-3. Confirm that Minecraft reaches the main menu without the official launcher, a manual Java installation or a full redownload.
+1. Download the [portable Windows x64 build](README.md#install-and-run) on a standard user account. Use a copy of an earlier data folder and confirm the launcher lists the existing instances.
+2. Prepare **Nova Test** with Minecraft 1.21.1, Fabric Loader 0.16.10, Fabric API and Sodium. Check automatic Java setup, cancellation, retry and cache reuse.
+3. Enter a demo nickname, select **Играть**, confirm the demo menu and verify the Fabric version in the current log. Close Minecraft normally and check that worlds and settings remain intact.
 
-This test is planned. The v0.2.4 download counter does not satisfy it.
+### Microsoft accounts
 
-## After First Launch
+Minecraft Services API approval is pending. After approval, implement browser sign-in with OAuth and PKCE, Xbox Live, XSTS, Minecraft Services, entitlement and profile checks, secure renewal and sign-out. Follow the [privacy requirements](PRIVACY.md). Verify the complete session with an entitled account before advertising full-game support.
+
+## Further development
 
 ### Loaders and mod catalogs
 
-- Use mod requirements to choose automatically among the Fabric and Quilt versions now shown in the catalog. Add Forge and NeoForge through their official installers.
+- Expand the tested game and loader matrix. Use mod requirements to choose compatible versions from official catalogs.
 - Bring Modrinth search from the CLI into the browser interface and resolve dependencies beyond the preset. Add CurseForge later if authorized API access is available.
 
 ### Build a pack from the player's mod list

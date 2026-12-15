@@ -2,9 +2,30 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Privacy](PRIVACY.md)
 
-## Unreleased · v0.2.4-reconstructed.1
+## [v0.3.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) · Launch Engine · 2026-12-15
 
-The current installer is a reconstruction based on the original v0.2.0 Go source. The original source for v0.2.1 through v0.2.4 has not been recovered.
+This checkpoint builds on the reconstructed installer. Windows users can download the portable **CraftMind-Nova.exe** directly from the release. The interface runs in the default browser and needs no WebView2 runtime.
+
+### Added
+
+- Java discovery, manual selection, architecture and version checks, and verified Mojang runtime downloads with cache reuse.
+- Preparation and demo launch for installed instances. The engine resolves inherited profiles, selects platform libraries, extracts natives into temporary folders, sets a memory limit and starts Java in the selected instance.
+- Official Forge and NeoForge client installers in isolated staging folders, alongside Vanilla, Fabric and Quilt.
+- A local demo nickname, preparation check, Play and Stop controls, live stdout and stderr, filtered launcher logs, exit codes and crash report detection.
+- Windows and Linux x64 package checks and SHA-256 files in GitHub Actions.
+
+### Fixed
+
+- Install only the native libraries selected for the host. Pin checksums and preset metadata for cached Play and repair damaged shared files.
+- Preserve the remapped client classes and resource jar needed by NeoForge. Keep the shared vanilla jar out of the patched module layer.
+
+### Verification and limitations
+
+The [five tested Minecraft 1.21.1 configurations](README.md#tested-game-configurations) reached the demo menu on Linux x64 and exited normally. This was an engine test. The complete interactive Windows game session and browser-to-game sequence remain unverified. Microsoft authentication and entitlement checks are pending. No game files or credentials are distributed.
+
+## v0.2.4-reconstructed.1 · Installation preview
+
+The installer was reconstructed from the original v0.2.0 Go source. The original source for v0.2.1 through v0.2.4 has not been recovered.
 
 ### Restored
 

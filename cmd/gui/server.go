@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"craftmind.local/nova/install"
+	"craftmind.local/nova/internal/javaruntime"
+	"craftmind.local/nova/internal/launch"
 )
 
 //go:embed web/*
@@ -50,7 +52,20 @@ func (a *app) routes() http.Handler {
 		})
 	}
 	mux.HandleFunc("GET /settings", func(w http.ResponseWriter, r *http.Request) {
-		send(w, 200, map[string]string{"Root": a.root, "Version": install.Version})
+		send(w, 200, map[string]any{"Root": a.root, "Version": install.Version, "Memory": launch.Budget(), "Microsoft": "pending"})
+	})
+	mux.HandleFunc("POST /java", func(w http.ResponseWriter, r *http.Request) {
+		if !decode(w, r, &struct{}{}) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		defer cancel()
+		runtimes := javaruntime.Discover(ctx)
+		if ctx.Err() != nil {
+			reject(w, 408, ctx.Err())
+			return
+		}
+		send(w, 200, map[string]any{"Runtimes": runtimes, "Memory": launch.Budget()})
 	})
 	mux.HandleFunc("GET /catalog", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 25*time.Second)
@@ -101,13 +116,40 @@ func (a *app) routes() http.Handler {
 		send(w, 202, a.snapshot())
 	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) { send(w, 200, a.snapshot()) })
-	mux.HandleFunc("POST /cancel", func(w http.ResponseWriter, r *http.Request) {
-		if err := a.cancelInstall(); err != nil {
-			reject(w, 409, err)
-			return
-		}
-		send(w, 202, a.snapshot())
-	})
+	for _, path := range []string{"/play", "/check"} {
+		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
+			var req launch.Request
+			if !decode(w, r, &req) {
+				return
+			}
+			if err := req.Validate(); err != nil {
+				reject(w, 400, err)
+				return
+			}
+			i, err := install.Installed(req.Root, req.Name)
+			if err != nil {
+				reject(w, 400, err)
+				return
+			}
+			if err := a.play(req, i, path == "/check"); err != nil {
+				reject(w, 409, err)
+				return
+			}
+			send(w, 202, a.snapshot())
+		})
+	}
+	for _, path := range []string{"/stop", "/cancel"} {
+		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
+			if !decode(w, r, &struct{}{}) {
+				return
+			}
+			if err := a.cancelJob(path == "/stop"); err != nil {
+				reject(w, 409, err)
+				return
+			}
+			send(w, 202, a.snapshot())
+		})
+	}
 	mux.HandleFunc("POST /quit", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.exit(); err != nil {
 			reject(w, 409, err)

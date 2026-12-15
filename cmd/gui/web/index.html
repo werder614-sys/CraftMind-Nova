@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>CRAFTMIND nova · Установка сборки</title>
+  <title>CRAFTMIND nova · Minecraft: Java Edition</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/app.css">
   <script defer src="/app.js"></script>
@@ -15,24 +15,25 @@
     <symbol id="power-icon" viewBox="0 0 24 24"><path d="M12 3v9m-6-6a9 9 0 1 0 12 0"/></symbol>
     <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
     <symbol id="folder-icon" viewBox="0 0 24 24"><path d="M3 19V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18"/></symbol>
+    <symbol id="play-icon" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></symbol>
   </svg>
   <header>
     <div class="wrap bar">
       <div class="brand">CRAFTMIND <em>nova</em></div>
-      <span class="build" id="build">Реконструкция</span>
+      <span class="build" id="build"></span>
       <button class="text-button exit" id="quit"><svg><use href="#power-icon"/></svg>Завершить</button>
     </div>
   </header>
   <main class="wrap" id="app">
     <div class="intro">
-      <h1>Установка сборки</h1>
-      <p>Minecraft: Java Edition · В этой версии доступна установка файлов без запуска игры.</p>
+      <h1>Minecraft: Java Edition</h1>
+      <p>Запуск в деморежиме с локальным ником. Вход Microsoft и сетевая игра пока недоступны.</p>
     </div>
     <div class="layout">
       <form class="card settings" id="settings">
         <fieldset id="fields" disabled>
           <div class="section-title">
-            <h2>Параметры</h2>
+            <h2>Установка сборки</h2>
             <button type="button" class="text-button" id="catalog"><svg><use href="#refresh-icon"/></svg>Обновить каталог</button>
           </div>
           <p class="feedback" id="catalogMessage" role="status"></p>
@@ -47,6 +48,8 @@
               <label for="loader">Загрузчик</label>
               <select id="loader">
                 <option value="fabric">Fabric</option>
+                <option value="forge">Forge</option>
+                <option value="neoforge">NeoForge</option>
                 <option value="quilt">Quilt</option>
                 <option value="vanilla">Vanilla</option>
               </select>
@@ -69,32 +72,57 @@
         <p id="error" class="error" role="alert"></p>
       </form>
       <div class="side">
-        <section class="card progress-card">
-          <div class="section-title">
-            <h2>Установка</h2>
-            <button class="text-button danger" id="cancel" hidden>Отменить</button>
-          </div>
-          <div class="summary">
-            <div>
-              <div id="status" role="status">Ожидание</div>
-              <div class="hint" id="detail">Загрузка ещё не началась</div>
-            </div>
-            <strong id="percent">0%</strong>
-          </div>
-          <progress id="progress" max="100" value="0" aria-label="Общая загрузка"></progress>
-          <div class="counts"><span>Файлы <b id="files">0 / 0</b></span><span>Из кэша <b id="cached">0</b></span></div>
-          <p id="path" dir="ltr"></p>
-          <details id="journal">
-            <summary>Журнал установки</summary>
-            <pre id="log">Здесь появятся этапы установки.</pre>
-          </details>
-        </section>
         <section class="card library">
           <div class="section-title">
             <h2>Мои сборки</h2>
             <button class="text-button" id="refresh"><svg><use href="#refresh-icon"/></svg>Обновить</button>
           </div>
+          <fieldset id="playFields" disabled>
+            <div class="pair">
+              <div>
+                <label for="nickname">Офлайн-ник</label>
+                <input id="nickname" value="NovaPlayer" autocomplete="off" spellcheck="false" maxlength="16" required pattern="[A-Za-z0-9_]{3,16}" aria-describedby="nicknameHint">
+                <p class="hint" id="nicknameHint">3–16 символов · A–Z, 0–9, _</p>
+              </div>
+              <div>
+                <label for="memory">Память, МиБ</label>
+                <input id="memory" type="number" min="1024" required aria-describedby="memoryHint">
+                <p class="hint" id="memoryHint"></p>
+              </div>
+            </div>
+            <details class="java">
+              <summary id="javaSummary">Java · Автоматически</summary>
+              <label for="javaPath">Путь к Java</label>
+              <input id="javaPath" placeholder="Автоматический выбор" autocomplete="off" spellcheck="false">
+              <p class="hint">Оставьте поле пустым для подбора или загрузки Java. Для ручного выбора укажите папку Java или полный путь к java.exe.</p>
+              <button id="findJava" class="text-button" type="button">Найти установленную Java</button>
+              <select id="javaList" hidden aria-label="Установленные версии Java"></select>
+              <p id="javaMessage" class="feedback" role="status"></p>
+            </details>
+          </fieldset>
           <div id="instances" aria-live="polite">Ищем сборки…</div>
+          <p id="playError" class="error" role="alert"></p>
+        </section>
+        <section class="card progress-card">
+          <div class="section-title">
+            <h2 id="jobTitle">Состояние</h2>
+            <button class="text-button danger" id="cancel" hidden>Отменить</button>
+          </div>
+          <div class="summary">
+            <div>
+              <div id="status" role="status">Ожидание</div>
+              <div class="hint" id="detail">Установите сборку или выберите готовую.</div>
+            </div>
+            <strong id="percent">0%</strong>
+          </div>
+          <progress id="progress" max="100" value="0" aria-label="Общая загрузка"></progress>
+          <div class="counts" id="counts"><span>Файлы <b id="files">0 / 0</b></span><span>Из кэша <b id="cached">0</b></span></div>
+          <p id="path" dir="ltr"></p>
+          <p id="diagnostic" class="error" role="alert"></p>
+          <details id="journal">
+            <summary>Журнал и игровая консоль</summary>
+            <pre id="log" tabindex="0">Здесь появятся сообщения лаунчера и игры.</pre>
+          </details>
         </section>
       </div>
     </div>

@@ -15,6 +15,7 @@ import (
 type Request struct {
 	Root, Name, MC, Loader, Version string
 	Mods                            bool
+	JavaPath                        string `json:",omitempty"`
 }
 
 type Instance struct {
@@ -35,14 +36,14 @@ func (r Request) Validate() error {
 	if err := validateRoot(r.Root); err != nil {
 		return err
 	}
-	if !validName(r.Name) || len([]rune(r.Name)) > 80 {
+	if !validInstanceName(r.Name) {
 		return fmt.Errorf("invalid instance name")
 	}
 	if !valid(r.MC) {
 		return fmt.Errorf("invalid Minecraft version")
 	}
 	switch r.Loader {
-	case "fabric", "quilt":
+	case "fabric", "quilt", "forge", "neoforge":
 		if !valid(r.Version) {
 			return fmt.Errorf("choose a loader version")
 		}
@@ -57,6 +58,46 @@ func (r Request) Validate() error {
 		return fmt.Errorf("the demo mods require Fabric")
 	}
 	return nil
+}
+
+func validInstanceName(name string) bool {
+	return validName(name) && len([]rune(name)) <= 80
+}
+
+func ensureInstanceDirs(root *os.Root, dir string) error {
+	for _, sub := range []string{"mods", "saves", "config", "resourcepacks", "logs", "crash-reports"} {
+		name := dir + "/" + sub
+		if err := checkPath(root, name); err != nil {
+			return err
+		}
+		if err := root.MkdirAll(name, 0755); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Installed reloads the record from disk. A request to play cannot select
+// a different version, main class or loader than the installed instance.
+func Installed(dir, name string) (Instance, error) {
+	if validateRoot(dir) != nil || !validInstanceName(name) {
+		return Instance{}, errors.New("invalid data folder or instance name")
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return Instance{}, err
+	}
+	defer root.Close()
+	raw, err := readSmall(root, "instances/"+name+"/instance.json", 1<<20)
+	if err != nil {
+		return Instance{}, err
+	}
+	var i Instance
+	if json.Unmarshal(raw, &i) != nil || i.Name != name || i.Status != "installed" {
+		return Instance{}, errors.New("finish installing this instance before playing")
+	}
+	r := Request{Root: dir, Name: name, MC: i.MC, Loader: i.Loader, Version: i.Version, Mods: i.Mods}
+	return i, r.Validate()
 }
 
 func Instances(dir string) ([]Instance, error) {
@@ -169,20 +210,15 @@ func Install(ctx context.Context, r Request, report func(Progress)) error {
 		return err
 	}
 	err = func() error {
-		for _, sub := range []string{"mods", "saves", "config", "resourcepacks", "logs"} {
-			name := dir + "/" + sub
-			if err := checkPath(root, name); err != nil {
-				return err
-			}
-			if err := root.MkdirAll(name, 0755); err != nil {
-				return err
-			}
+		if err := ensureInstanceDirs(root, dir); err != nil {
+			return err
 		}
 		var mods string
 		if r.Mods {
 			mods = dir + "/mods"
 		}
 		return withPlan(ctx, root, report, func(p *plan) error {
+			p.javaPath = r.JavaPath
 			return p.prepare(ctx, r.MC, r.Loader, r.Version, mods)
 		})
 	}()

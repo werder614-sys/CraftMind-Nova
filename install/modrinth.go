@@ -2,6 +2,8 @@ package install
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"net/url"
@@ -41,25 +43,25 @@ func (r modRelease) jar() (modFile, bool) {
 
 // Prefer the compatible release already on disk. A newer provider listing
 // must not silently add a second version to a player's mods folder.
-func (p *plan) mod(ctx context.Context, dir, mc, project string) error {
+func (p *plan) mod(ctx context.Context, dir, mc, project string) (pinnedMod, error) {
 	query := url.Values{"loaders": {`["fabric"]`}, "game_versions": {`["` + mc + `"]`}}
 	var releases []modRelease
 	if err := JSON(ctx, "https://api.modrinth.com/v2/project/"+project+"/version?"+query.Encode(), &releases); err != nil {
-		return fmt.Errorf("Modrinth %s: %w", project, err)
+		return pinnedMod{}, fmt.Errorf("Modrinth %s: %w", project, err)
 	}
 	if err := checkPath(p.root, dir); err != nil {
-		return err
+		return pinnedMod{}, err
 	}
 	entries, err := fs.ReadDir(p.root.FS(), dir)
 	if err != nil && !os.IsNotExist(err) {
-		return err
+		return pinnedMod{}, err
 	}
 	existing := ""
 	for _, entry := range entries {
 		name := strings.ToLower(entry.Name())
 		if strings.HasPrefix(name, project+"-") && strings.HasSuffix(name, ".jar") {
 			if existing != "" {
-				return fmt.Errorf("multiple %s jars in %s", project, dir)
+				return pinnedMod{}, fmt.Errorf("multiple %s jars in %s", project, dir)
 			}
 			existing = entry.Name()
 		}
@@ -80,15 +82,56 @@ func (p *plan) mod(ctx context.Context, dir, mc, project string) error {
 	}
 	if selected.Filename == "" {
 		if existing != "" {
-			return fmt.Errorf("cannot safely replace existing %s mod in %s", project, dir)
+			return pinnedMod{}, fmt.Errorf("cannot safely replace existing %s mod in %s", project, dir)
 		}
-		return fmt.Errorf("no compatible release of %s for Minecraft %s / Fabric", project, mc)
+		return pinnedMod{}, fmt.Errorf("no compatible release of %s for Minecraft %s / Fabric", project, mc)
 	}
 	hash := selected.Hashes.SHA512
 	if hash == "" {
 		hash = selected.Hashes.SHA1
 	}
-	return p.add(transfer{dir + "/" + selected.Filename, selected.URL, hash, selected.Size})
+	return pinnedMod{selected.Filename, selected.URL, hash, selected.Size}, nil
+}
+
+type pinnedMod struct {
+	Path, URL, Digest string
+	Size              int64
+}
+
+func (p *plan) preset(ctx context.Context, dir, mc string, cached bool) error {
+	key := fmt.Sprintf("cache/presets/%x.json", sha256.Sum256([]byte(dir+"\x00"+mc)))
+	projects := []string{"fabric-api", "sodium"}
+	var files []pinnedMod
+	if cached {
+		b, err := readSmall(p.root, key, 16<<10)
+		if err != nil || json.Unmarshal(b, &files) != nil || len(files) != len(projects) {
+			files = nil
+		}
+	}
+	if files == nil {
+		for _, project := range projects {
+			f, err := p.mod(ctx, dir, mc, project)
+			if err != nil {
+				return err
+			}
+			files = append(files, f)
+		}
+		cached = false
+	}
+	for i, f := range files {
+		if !validName(f.Path) || !strings.HasPrefix(f.Path, projects[i]+"-") || !strings.HasSuffix(f.Path, ".jar") ||
+			!strings.HasPrefix(f.URL, "https://cdn.modrinth.com/") || f.Digest == "" || f.Size <= 0 {
+			return fmt.Errorf("invalid preset record")
+		}
+		if err := p.add(transfer{dir + "/" + f.Path, f.URL, f.Digest, f.Size}); err != nil {
+			return err
+		}
+	}
+	if cached {
+		return nil
+	}
+	b, _ := json.Marshal(files)
+	return writeBytes(p.root, key, b)
 }
 
 func (p *plan) prepare(ctx context.Context, mc, loader, version, modsDir string) error {
@@ -101,11 +144,7 @@ func (p *plan) prepare(ctx context.Context, mc, loader, version, modsDir string)
 		}
 	}
 	if modsDir != "" {
-		for _, project := range []string{"fabric-api", "sodium"} {
-			if err := p.mod(ctx, modsDir, mc, project); err != nil {
-				return err
-			}
-		}
+		return p.preset(ctx, modsDir, mc, false)
 	}
 	return nil
 }

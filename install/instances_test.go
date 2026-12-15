@@ -26,13 +26,16 @@ func mockProviders(t *testing.T) {
 	index := fmt.Sprintf(`{"objects":{"one":{"hash":%q,"size":5},"two":{"hash":%q,"size":5}}}`, asset, asset)
 	version := fmt.Sprintf(`{
 		"id":"1.21.1",
+		"mainClass":"net.minecraft.client.main.Main",
+		"javaVersion":{"component":"java-runtime-delta","majorVersion":21},
+		"arguments":{"jvm":["-cp","${classpath}"],"game":["--demo"]},
 		"downloads":{"client":{"url":"%sclient","sha1":%q,"size":3}},
 		"assetIndex":{"id":"17","url":"%sindex","sha1":%q,"size":%d},
 		"libraries":[
-			{"rules":[{"action":"allow","os":{"name":"linux"}}],"downloads":{"artifact":{"path":"skip","url":"%slinux"}}},
-			{"rules":[{"action":"allow","os":{"name":"windows","arch":"x86_64"}}],"downloads":{"artifact":{"path":"win.jar","url":"%swin","sha1":%q,"size":3}}}
+			{"rules":[{"action":"allow","os":{"name":"other"}}],"downloads":{"artifact":{"path":"skip","url":"%sother"}}},
+			{"rules":[{"action":"allow","os":{"name":%q}}],"downloads":{"artifact":{"path":"host.jar","url":"%shost","sha1":%q,"size":3}}}
 		]
-	}`, origin, digest("jar"), origin, digest(index), len(index), origin, origin, digest("win"))
+	}`, origin, digest("jar"), origin, digest(index), len(index), origin, Host().OS, origin, digest("lib"))
 	catalog := fmt.Sprintf(`{"versions":[{"id":"beta","type":"snapshot"},{"id":"1.21.1","type":"release","url":"%smc","sha1":%q}]}`, origin, digest(version))
 	mockHTTP(t, func(r *http.Request) (*http.Response, error) {
 		switch r.URL.Path {
@@ -44,15 +47,20 @@ func mockProviders(t *testing.T) {
 			return response("jar"), nil
 		case "/index":
 			return response(index), nil
-		case "/win":
-			return response("win"), nil
+		case "/host":
+			return response("lib"), nil
 		case "/" + asset[:2] + "/" + asset:
 			return response("audio"), nil
 		case "/v2/versions/loader/1.21.1", "/v3/versions/loader/1.21.1":
 			return response(`[{"loader":{"version":"other"}},{"loader":{"version":"0.16.10","stable":true}},{"loader":{"version":"0.16.10","stable":true}},{"loader":{"version":".."}}]`), nil
 		case "/v2/versions/loader/1.21.1/0.16.10/profile/json", "/v3/versions/loader/1.21.1/0.16.10/profile/json":
-			return response(fmt.Sprintf(`{"id":"test-loader","inheritsFrom":"1.21.1","libraries":[{"name":"test:loader:1","url":"https://maven.fabricmc.net/","sha1":%q,"size":3}]}`, digest("lib"))), nil
-		case "/test/loader/1/loader-1.jar":
+			kind := "fabric"
+			if strings.HasPrefix(r.URL.Path, "/v3/") {
+				kind = "quilt"
+			}
+			spec := loaders[kind]
+			return response(fmt.Sprintf(`{"id":"%s-loader-0.16.10-1.21.1","inheritsFrom":"1.21.1","mainClass":%q,"libraries":[{"name":"%s:0.16.10","url":"https://maven.fabricmc.net/","sha1":%q,"size":3}]}`, kind, spec.Main, spec.Artifact, digest("lib"))), nil
+		case "/net/fabricmc/fabric-loader/0.16.10/fabric-loader-0.16.10.jar", "/org/quiltmc/quilt-loader/0.16.10/quilt-loader-0.16.10.jar":
 			return response("lib"), nil
 		case "/v2/project/fabric-api/version", "/v2/project/sodium/version":
 			project := strings.Split(r.URL.Path, "/")[3]
@@ -92,7 +100,7 @@ func TestInstanceInstallAndRepair(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for _, s := range []string{"libraries/win.jar", "versions/test-loader/test-loader.json", "versions/1.21.1/1.21.1.jar", "assets/indexes/17.json"} {
+	for _, s := range []string{"libraries/host.jar", profilePath("fabric-loader-0.16.10-1.21.1"), "versions/1.21.1/1.21.1.jar", "assets/indexes/17.json"} {
 		if _, err := os.Stat(filepath.Join(req.Root, s)); err != nil {
 			t.Fatal(err)
 		}
