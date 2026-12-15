@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"craftmind.local/nova/internal/javaruntime"
 )
 
 const Version = "0.2.4-reconstructed.1"
@@ -115,10 +117,7 @@ type Library struct {
 	Extract struct{ Exclude []string }
 }
 
-type JavaVersion struct {
-	Component    string
-	MajorVersion int
-}
+type JavaVersion = javaruntime.Requirement
 
 type Profile struct {
 	ID, InheritsFrom, MainClass, Type string
