@@ -16,6 +16,8 @@ func main() {
 		var v any
 		var e error
 		switch {
+		case a[0] == "demo" && len(a) == 2:
+			e = install.Demo(ctx, a[1])
 		case a[0] == "search" && len(a) == 2:
 			e = install.Search(ctx, a[1], &v)
 		case a[0] == "versions" && len(a) == 2:
@@ -27,7 +29,7 @@ func main() {
 		case a[0] == "loader" && len(a) == 5:
 			e = install.Loader(ctx, a[1], a[2], a[3], a[4])
 		default:
-			e = fmt.Errorf("usage: search QUERY | versions ID | catalog | install ROOT MC | loader ROOT MC fabric|quilt VERSION")
+			e = fmt.Errorf("usage: demo ROOT | search QUERY | versions ID | catalog | install ROOT MC | loader ROOT MC fabric|quilt VERSION")
 		}
 		if e != nil {
 			fmt.Fprintln(os.Stderr, e)
