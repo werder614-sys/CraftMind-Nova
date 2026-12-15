@@ -1,0 +1,10 @@
+# Keep Go sources and embedded browser files byte-identical across checkouts.
+*.go     text eol=lf
+go.mod   text eol=lf
+*.html   text eol=lf
+*.css    text eol=lf
+*.js     text eol=lf
+
+# Preserve the original source archive and its portable checksum.
+*.zip    binary
+*.sha256 text eol=lf

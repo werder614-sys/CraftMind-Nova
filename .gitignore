@@ -32,3 +32,30 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Local launcher data and downloaded game files
+/.minecraft/
+/assets/indexes/
+/assets/objects/
+/assets/log_configs/
+/libraries/
+/versions/
+/mods/
+/instances/
+/cache/
+/runtimes/
+/logs/
+*.log
+*.jar
+.download-*
+
+# Local build outputs
+/dist/
+/craftmind
+/gui
+
+# Local account data and environment overrides
+/accounts.json
+/tokens.json
+.env.*
+!.env.example
