@@ -10,8 +10,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
-	goruntime "runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -23,23 +23,18 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// WebView2 initializes its COM apartment on the initial OS thread in init.
-// testing runs each test on another goroutine, so dispatch Wails back to
-// the same thread used by the production main function.
-var runWindow = make(chan func())
-
+// WebView2 initializes COM on the initial OS thread. Keep the fixture on
+// that thread and give the parent test ownership of the temporary profile.
+// WebView2 can retain open files until the host process has exited.
 func TestMain(m *testing.M) {
-	goruntime.LockOSThread()
-	result := make(chan int)
-	go func() { result <- m.Run() }()
-	for {
-		select {
-		case run := <-runWindow:
-			run()
-		case code := <-result:
-			os.Exit(code)
+	if len(os.Args) == 3 && os.Args[1] == "--native-fixture" {
+		if err := runNativeFixture(os.Args[2]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
 		}
+		os.Exit(0)
 	}
+	os.Exit(m.Run())
 }
 
 // This test-only transport keeps all metadata and payloads in memory. The
@@ -97,10 +92,22 @@ func TestNativeWindow(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "instance.json"), []byte(record), 0600); err != nil {
 		t.Fatal(err)
 	}
-	old := install.Client
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), exe, "--native-fixture", dir)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	t.Log("Native UI, Wails bindings, cancellation, installation, cache and clean window close verified")
+}
+
+func runNativeFixture(dir string) error {
+	data := filepath.Join(dir, "NovaData")
 	transport := &fixtureTransport{}
 	install.Client = &http.Client{Transport: transport, Timeout: 15 * time.Second}
-	defer func() { install.Client = old }()
 	app := &App{service: launcher.New(data)}
 	cfg := desktop(app)
 	cfg.Windows.WebviewUserDataPath = filepath.Join(dir, "WebView")
@@ -109,25 +116,23 @@ func TestNativeWindow(t *testing.T) {
 	cfg.OnDomReady = func(ctx context.Context) {
 		runtime.WindowExecJS(ctx, nativeScript)
 	}
-	finished := make(chan error, 1)
-	runWindow <- func() { finished <- wails.Run(cfg) }
-	err := <-finished
+	err := wails.Run(cfg)
 	app.close()
 	app.service.Wait()
 	if err != nil {
-		t.Fatal(err)
+		return err
 	}
 	select {
 	case message := <-probe.result:
 		if message != "ok" {
-			t.Fatal(message)
+			return fmt.Errorf("native assertion failed: %s", message)
 		}
 	default:
-		t.Fatal("window exited before the native test finished")
+		return fmt.Errorf("window exited before the native test finished")
 	}
 	last := app.service.Status()
 	if !app.closed || transport.downloads.Load() != 2 || last.Result != "installed" || last.Overall.Cached != 1 {
-		t.Fatalf("unexpected final result %s, cached %d, transfers %d", last.Result, last.Overall.Cached, transport.downloads.Load())
+		return fmt.Errorf("unexpected final result %s, cached %d, transfers %d", last.Result, last.Overall.Cached, transport.downloads.Load())
 	}
-	t.Log("Native UI, Wails bindings, cancellation, installation, cache and clean window close verified")
+	return nil
 }

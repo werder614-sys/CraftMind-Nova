@@ -29,6 +29,18 @@
 
     const events = [];
     const off = window.runtime.EventsOn("nova:status", s => events.push(s));
+    // The test profile deliberately lacks game/JVM arguments. Both paths
+    // must reach Go and surface a preparation error without starting Java.
+    byId("nickname").value = "NovaTest";
+    byId("memory").value = "1024";
+    for (const [label, action] of [["Проверить", "check"], ["Играть", "play"]]) {
+      const button = () => document.querySelector('[aria-label="' + label + ' · Smoke"]');
+      await until(() => button() && !button().disabled, action + " enabled");
+      button().click();
+      await until(() => events.some(s => s.Action === action && s.Result === "error" && !s.PID) &&
+        byId("journal").open && byId("diagnostic").textContent, action + " error");
+    }
+    await until(() => !byId("start").disabled, "ready after preparation error");
     byId("loader").value = "vanilla";
     byId("loader").dispatchEvent(new Event("change"));
     if (!byId("versionRow").hidden || !byId("modsRow").hidden) throw new Error("loader selection");
@@ -42,7 +54,7 @@
       document.querySelector('[aria-label="Играть · Nova Test"]') && !byId("start").disabled, "install");
     if (byId("percent").textContent !== "100%") throw new Error("final progress");
     byId("start").click();
-    await until(() => events.some(s => s.ID === 3 && s.Result === "installed" && s.Overall.Cached === 1)
+    await until(() => events.some(s => s.Result === "installed" && s.Overall.Cached === 1)
       && byId("cached").textContent === "1", "cache event");
     off();
   } catch (error) {
