@@ -6,9 +6,9 @@
 
 The [reconstructed installer](CHANGELOG.md) now supports Java discovery and provisioning, isolated game instances, cache validation, demo launch and a process console. Vanilla, Fabric, Quilt, Forge and NeoForge reached the demo menu in the [Linux test matrix](README.md#tested-game-configurations). The original v0.2.4 source remains unavailable.
 
-## Desktop migration · Wails
+## v0.3.1 · Wails desktop
 
-The [desktop preview](docs/DESKTOP.md) uses Wails v2, embedded JavaScript modules, Go bindings and status events. Windows requires WebView2. Linux requires WebKitGTK 4.1. The installer, CLI and saved instances retain their existing formats. The [v0.3.0 release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) remains the browser-based checkpoint.
+The [desktop application](docs/DESKTOP.md) uses Wails v2, embedded JavaScript modules, Go bindings and status events. Windows requires WebView2. Linux requires WebKitGTK 4.1. The installer, CLI and saved instances retain their existing formats. The [v0.3.0 release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) remains the browser-based checkpoint.
 
 ## Next verification milestones
 

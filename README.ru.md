@@ -4,17 +4,17 @@
 
 Независимый лаунчер для **Minecraft: Java Edition**. Создаёт отдельные сборки, подготавливает Java и запускает встроенную демоверсию игры. Цель проекта — [подбирать версию игры и загрузчик по списку модов](ROADMAP.md#build-a-pack-from-the-players-mod-list).
 
-**[Сборки Wails и проверки](https://github.com/werder614-sys/CraftMind-Nova/actions/workflows/verify.yml)** · [Последний публичный релиз](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [Устройство приложения](docs/DESKTOP.md)
+**[Скачать для Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova.exe)** · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova-linux-x64) · [Последний релиз](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/SHA256SUMS.txt) · [Устройство приложения](docs/DESKTOP.md)
 
-> **Предварительная сборка 0.3.0-wails**
+> **[v0.3.1 · Окно Wails](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.1)**
 >
-> В этой ветке интерфейс открывается в собственном окне. [Релиз v0.3.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) и [его EXE](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.0/CraftMind-Nova.exe) относятся к предыдущей версии с браузерным интерфейсом.
+> Лаунчер открывается в собственном окне. Чтобы продолжить работу с установленными сборками, выберите прежнюю папку данных. [Браузерная версия v0.3.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) остаётся доступной.
 >
 > Сейчас доступен деморежим с локальным ником. Заявка на доступ к Minecraft Services рассматривается. Офлайн-ник не даёт права на полную версию игры или сетевой профиль.
 
 ## Установка и запуск
 
-1. **Windows x64** · Войдите в GitHub, выберите успешно завершённую [сборку Wails](https://github.com/werder614-sys/CraftMind-Nova/actions/workflows/verify.yml) для нужного коммита и скачайте `CRAFTMIND-nova-windows-x64` в разделе **Artifacts**. Распакуйте ZIP в доступную для записи папку. GitHub хранит сборки 30 дней. Для запуска достаточно файла **CraftMind-Nova.exe**. Он переносной, без цифровой подписи. Сверить SHA-256 можно по файлу `SHA256SUMS.txt`.
+1. **Windows x64** · Скачайте [CraftMind-Nova.exe](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova.exe) в доступную для записи папку. Это переносная версия без цифровой подписи. Интерфейс и значки встроены в EXE. Для запуска достаточно одного файла. Сверить SHA-256 можно по списку [контрольных сумм](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/SHA256SUMS.txt).
 2. Откройте **CraftMind-Nova.exe**. Для окна требуется [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Обычно эта среда уже есть в Windows. Если её нет, установите или обновите Evergreen Runtime. Сам лаунчер работает без прав администратора. Интерфейс встроен в EXE, внешний браузер и локальный HTTP-сервер для него не нужны.
 3. Выберите **Папку данных**. Для существующих сборок укажите папку с каталогами `instances`, `assets` и `versions`. Для первой установки оставьте **Nova Test**, Minecraft **1.21.1**, Fabric **0.16.10**, Fabric API и Sodium. Нажмите **Установить сборку** и дождитесь сообщения **Файлы установлены**.
 4. В разделе **Мои сборки** укажите ник из 3–16 латинских букв, цифр или знаков подчёркивания. По умолчанию игра получает до 4 096 МиБ с учётом свободной памяти. Для автоматического подбора и загрузки Java оставьте путь пустым. Для ручного выбора укажите доверенную папку Java или полный путь к `java.exe`.
@@ -24,7 +24,7 @@
 
 При первой подготовке и обновлении каталогов нужен интернет. Для готовой сборки лаунчер повторно использует проверенные файлы. Сама игра, загрузчики и моды могут обращаться к сетевым службам даже в деморежиме.
 
-На **Linux x64** нужны GTK 3, WebKitGTK 4.1 и графическая среда. Распакуйте архив `CRAFTMIND-nova-linux-x64`, разрешите исполнение файла `CraftMind-Nova-linux-x64` и запустите его. Для Minecraft нужен подходящий драйвер OpenGL.
+На **Linux x64** нужны GTK 3, WebKitGTK 4.1 и графическая среда. Скачайте [CraftMind-Nova-linux-x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova-linux-x64), разрешите исполнение файла и запустите его. Для Minecraft нужен подходящий драйвер OpenGL.
 
 ## Проверенные конфигурации
 
