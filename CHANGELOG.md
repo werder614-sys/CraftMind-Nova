@@ -2,7 +2,9 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Privacy](PRIVACY.md)
 
-## Unreleased · Wails desktop preview
+## [v0.3.1](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.1) · Wails desktop · 2026-12-16
+
+[Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova.exe) · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova-linux-x64) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/SHA256SUMS.txt)
 
 - Open the existing Russian interface in a native Wails window. Embed its modules and styles, remove the browser launcher, the `-no-browser` option, local HTTP routes and status polling.
 - Use typed bindings for actions and queries. Publish ordered progress and console snapshots through Wails events. Keep the installer, Java manager, launch engine, CLI and existing data directories.

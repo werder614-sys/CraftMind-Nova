@@ -4,16 +4,17 @@
 
 An independent launcher for **Minecraft: Java Edition**. Create isolated instances, prepare the required Java runtime and launch Minecraft's built-in demo. The longer-term goal is to [choose mods first](ROADMAP.md#build-a-pack-from-the-players-mod-list) and find a compatible game version and loader from that list.
 
-**[Wails builds and checks](https://github.com/werder614-sys/CraftMind-Nova/actions/workflows/verify.yml)** · [Latest public release](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [Desktop architecture](docs/DESKTOP.md)
+**[Download for Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova.exe)** · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova-linux-x64) · [Latest release](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/SHA256SUMS.txt) · [Desktop architecture](docs/DESKTOP.md)
 
-> **Desktop preview · 0.3.0-wails**
-> This branch opens a standalone Wails window. The [v0.3.0 release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) is the earlier browser-based checkpoint. Its [Windows EXE](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.0/CraftMind-Nova.exe) is still available.
+> **[v0.3.1 · Wails desktop](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.1)**
+>
+> Nova opens in its own window. To reuse an existing installation, select the same data folder. The [v0.3.0 browser version](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) remains available.
 >
 > Microsoft sign-in is pending API approval. A local nickname selects the built-in demo. It grants no full game session or multiplayer access.
 
 ## Install and run
 
-1. **Windows x64** · Choose a successful Wails build in [GitHub Actions](https://github.com/werder614-sys/CraftMind-Nova/actions/workflows/verify.yml) for the desired commit. Sign in to GitHub, download `CRAFTMIND-nova-windows-x64` under **Artifacts** and extract the ZIP. CI stores artifacts for 30 days. The portable, unsigned **CraftMind-Nova.exe** contains the interface and icons. `craftmind-cli.exe` is optional. Compare the executable's SHA-256 with `SHA256SUMS.txt`.
+1. **Windows x64** · Download [CraftMind-Nova.exe](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova.exe) to a writable folder. This unsigned portable file contains the interface and icons. The command-line tool is optional. You can compare the executable's SHA-256 with [SHA256SUMS.txt](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/SHA256SUMS.txt).
 2. Open **CraftMind-Nova.exe**. Windows requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), usually installed on current Windows systems. If it is missing, install or update the Evergreen Runtime before starting the launcher. Nova runs as a standard user. The desktop window needs no separate browser, local HTTP listener or Node.js.
 3. Choose a writable **Папка данных** (data folder). For an existing installation, select the folder containing `instances`, `assets` and `versions`. For a first install, keep **Nova Test**, Minecraft **1.21.1**, Fabric **0.16.10**, Fabric API and Sodium, then choose **Установить сборку**. Wait for **Файлы установлены**.
 4. In **Мои сборки**, enter an offline nickname of 3–16 ASCII letters, digits or underscores. The default heap is up to 4,096 MiB, limited by available memory. Leave the Java path blank to detect or download Java, or specify the trusted Java home or executable in the Java section.
@@ -23,7 +24,7 @@ An independent launcher for **Minecraft: Java Edition**. Create isolated instanc
 
 The first setup requires internet access. Installation and catalog refreshes contact providers. A prepared instance can reuse verified files without a fresh catalog lookup on Play. The game, loaders and mods may make independent network requests.
 
-On **Linux x64**, install GTK 3 and WebKitGTK 4.1, extract `CRAFTMIND-nova-linux-x64` and give `CraftMind-Nova-linux-x64` execute permission. Use a graphical session with a compatible OpenGL driver for Minecraft.
+On **Linux x64**, install GTK 3 and WebKitGTK 4.1, download [CraftMind-Nova-linux-x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova-linux-x64) and give it execute permission. Use a graphical session with a compatible OpenGL driver for Minecraft.
 
 ## Tested game configurations
 

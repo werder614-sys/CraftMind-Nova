@@ -4,7 +4,7 @@
 
 ## Which build this covers
 
-This notice covers the **0.3.0-wails desktop preview**. The [v0.3.0 privacy notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.0/PRIVACY.md) covers the earlier browser build. The original v0.2.4 source is missing, so the data handling of that older Windows executable has not been independently verified.
+This notice covers the **v0.3.1 Wails desktop release**. The [v0.3.0 privacy notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.0/PRIVACY.md) covers the earlier browser build. The original v0.2.4 source is missing, so the data handling of that older Windows executable has not been independently verified.
 
 ## What happens today
 
