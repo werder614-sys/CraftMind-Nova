@@ -59,3 +59,8 @@ go.work.sum
 /tokens.json
 .env.*
 !.env.example
+
+# Native Wails packaging and generated development bindings
+/cmd/gui/build/
+/cmd/gui/*.syso
+/cmd/gui/node_modules/

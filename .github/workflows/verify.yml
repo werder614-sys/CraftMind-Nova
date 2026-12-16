@@ -28,14 +28,44 @@ jobs:
         with:
           go-version: '1.27.5'
           cache: false
-      - name: Check archive, formatting and browser script
+      - name: Install Linux WebView and test display
         if: runner.os == 'Linux'
         run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth xdotool dbus-x11 iproute2
+      - name: Ensure WebView2 is available on the Windows runner
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $locations = @(
+            'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\*',
+            'HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\*'
+          )
+          $runtime = Get-ItemProperty $locations -ErrorAction SilentlyContinue |
+            Where-Object { $_.name -like '*WebView2*' -and $_.pv -and $_.pv -ne '0.0.0.0' }
+          if ($runtime) {
+            Write-Output "WebView2 $($runtime.pv)"
+            exit 0
+          }
+          $bootstrap = Join-Path $env:RUNNER_TEMP 'WebView2Setup.exe'
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $bootstrap
+          $signature = Get-AuthenticodeSignature $bootstrap
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation,') {
+            throw 'Cannot verify Microsoft WebView2 installer signature'
+          }
+          $setup = Start-Process $bootstrap -ArgumentList '/silent', '/install' -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "WebView2 setup exited with $($setup.ExitCode)" }
+      - name: Check sources and embedded scripts
+        run: |
+          go mod verify
           sha256sum --check archive/*.sha256
           gofmt -l cmd core install internal > "$RUNNER_TEMP/unformatted"
           cat "$RUNNER_TEMP/unformatted"
           test ! -s "$RUNNER_TEMP/unformatted"
-          node --check cmd/gui/web/app.js
+          for file in cmd/gui/frontend/*.js cmd/gui/frontend/components/*.js cmd/gui/testdata/*.js; do
+            node --check "$file"
+          done
+          node cmd/gui/testdata/frontend.test.js
       - name: Vet and test
         run: |
           go vet ./...
@@ -43,7 +73,17 @@ jobs:
       - name: Check for data races
         if: runner.os == 'Linux'
         run: go test -race -count=1 ./...
-      - name: Build Windows executables and checksums
+      - name: Exercise Wails bindings and events in WebView2
+        if: runner.os == 'Windows'
+        run: go test -v -count=1 -timeout 90s -tags desktop,production,wv2runtime.error,nativecheck -run '^TestNativeWindow$' ./cmd/gui
+      - name: Exercise Wails bindings and events in WebKitGTK
+        if: runner.os == 'Linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
+        run: |
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1366x900x24" go test -v -count=1 -timeout 90s -tags desktop,production,webkit2_41,nativecheck -run '^TestNativeWindow$' ./cmd/gui
+      - name: Build Windows x64 and start the packaged desktop app
         if: runner.os == 'Windows'
         env:
           GOOS: windows
@@ -51,23 +91,25 @@ jobs:
           CGO_ENABLED: '0'
         run: |
           mkdir -p dist
-          go build -trimpath -buildvcs=false -ldflags="-s -w -H windowsgui" -o dist/CraftMind-Nova.exe ./cmd/gui
+          go build -mod=readonly -trimpath -buildvcs=false -tags desktop,production,wv2runtime.error -ldflags="-s -w -H windowsgui" -o dist/CraftMind-Nova.exe ./cmd/gui
           go build -trimpath -buildvcs=false -ldflags="-s -w" -o dist/craftmind-cli.exe ./cmd/craftmind
           python .github/scripts/check_package.py dist/CraftMind-Nova.exe
           cd dist
           sha256sum CraftMind-Nova.exe craftmind-cli.exe > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-      - name: Build Linux executables and check embedded UI
+      - name: Build Linux x64 and start the packaged desktop app
         if: runner.os == 'Linux'
         env:
           GOOS: linux
           GOARCH: amd64
-          CGO_ENABLED: '0'
+          CGO_ENABLED: '1'
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          WEBKIT_DISABLE_DMABUF_RENDERER: "1"
         run: |
           mkdir -p dist
-          go build -trimpath -buildvcs=false -ldflags="-s -w" -o dist/CraftMind-Nova-linux-x64 ./cmd/gui
-          go build -trimpath -buildvcs=false -ldflags="-s -w" -o dist/craftmind-cli-linux-x64 ./cmd/craftmind
-          python3 .github/scripts/check_package.py dist/CraftMind-Nova-linux-x64
+          go build -mod=readonly -trimpath -buildvcs=false -tags desktop,production,webkit2_41 -ldflags="-s -w" -o dist/CraftMind-Nova-linux-x64 ./cmd/gui
+          CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w" -o dist/craftmind-cli-linux-x64 ./cmd/craftmind
+          dbus-run-session -- xvfb-run -a -s "-screen 0 1366x900x24" python3 .github/scripts/check_package.py dist/CraftMind-Nova-linux-x64
           cd dist
           sha256sum CraftMind-Nova-linux-x64 craftmind-cli-linux-x64 > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
