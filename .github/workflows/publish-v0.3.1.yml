@@ -1,0 +1,100 @@
+name: Publish CRAFTMIND nova v0.3.1
+
+on:
+  push:
+    branches: [publish/v0.3.1]
+    paths: [.github/workflows/publish-v0.3.1.yml]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'werder614-sys/CraftMind-Nova' && github.event.before == '4fe5fda680440a597f52d306cecd698fc5dc82d3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_REPO: werder614-sys/CraftMind-Nova
+      RELEASE_SHA: 4fe5fda680440a597f52d306cecd698fc5dc82d3
+      BUILD_RUN: '49915904009'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+
+      - name: Validate the release branch and all six files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/release/v0.3.1" --jq .object.sha)" = "$RELEASE_SHA"
+          test "$(gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" --jq '.head_sha + ":" + .conclusion + ":" + .head_branch')" = "$RELEASE_SHA:success:release/v0.3.1"
+          mkdir -p "$RUNNER_TEMP/assets"
+          for os in windows linux; do
+            gh run download "$BUILD_RUN" --name "CRAFTMIND-nova-$os-x64" --dir "$RUNNER_TEMP/$os"
+            (cd "$RUNNER_TEMP/$os" && sha256sum --check SHA256SUMS.txt)
+          done
+          cp "$RUNNER_TEMP/windows"/{CraftMind-Nova.exe,craftmind-cli.exe} "$RUNNER_TEMP/assets/"
+          cp "$RUNNER_TEMP/linux"/{CraftMind-Nova-linux-x64,craftmind-cli-linux-x64} "$RUNNER_TEMP/assets/"
+          git archive --format=zip --prefix=CraftMind-Nova-v0.3.1/ --output="$RUNNER_TEMP/assets/CraftMind-Nova-v0.3.1-source.zip" "$RELEASE_SHA"
+          cd "$RUNNER_TEMP/assets"
+          unzip -tq CraftMind-Nova-v0.3.1-source.zip
+          cat > "$RUNNER_TEMP/expected" <<'HASHES'
+          3981ad645c0508c7c6610a89a82086dd504d1a52919e005fbb56e4c0d2584f69  CraftMind-Nova.exe
+          fa44795276279a37d6acb0121617b760287a368f1a2fea1586aa2b0c06aed091  craftmind-cli.exe
+          6c77fcf026ec244b595fcf6d1b0449a55dfd966fb0c4d453215c23e292d6e530  CraftMind-Nova-linux-x64
+          0011f2ed84887ca21cebc5210b66b55e4009890397003dd103d71c3ce983bdb9  craftmind-cli-linux-x64
+          c8be5d50e78a49c4dfd147dc77c42a66edb55e91339c98caf4b6baab1f55ffc4  CraftMind-Nova-v0.3.1-source.zip
+          432134725c338ba0e92f1697e2251b86448c5480f76297fdbd25d2e1da4a790c  SHA256SUMS.txt
+          HASHES
+          head -n 5 "$RUNNER_TEMP/expected" > SHA256SUMS.txt
+          sha256sum --check "$RUNNER_TEMP/expected"
+
+      - name: Verify the draft attachments before making the tag and release public
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          ## CRAFTMIND nova v0.3.1 · Wails desktop
+
+          **[Download CraftMind-Nova.exe for Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova.exe)** · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova-linux-x64) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/SHA256SUMS.txt)
+
+          [English setup guide](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.1/README.md#install-and-run) · [Инструкция на русском](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.1/README.ru.md) · [Desktop architecture](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.1/docs/DESKTOP.md) · [Changelog](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.1/CHANGELOG.md)
+
+          ### Install
+
+          - **Windows x64** · Save the portable, unsigned EXE to a writable folder and open it. Install [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) if missing. The application runs as a standard user.
+          - **Linux x64** · Install GTK 3 and WebKitGTK 4.1, then make the downloaded desktop binary executable. Minecraft requires a compatible graphics driver.
+          - **Upgrading** · Close your game and back up your worlds. Select the same folder containing `instances`, `assets` and `versions`. Nova reuses the saved instances and verified files.
+
+          ### What changed
+
+          - The existing Russian interface opens in a Wails v2.17.3 window. The application embeds the HTML, CSS, icons and JavaScript. No external browser or local HTTP listener is required for the interface.
+          - Go bindings handle actions and queries. Wails events carry progress, errors and console output.
+          - Closing Nova cancels unfinished preparation. A running Minecraft session continues. A background process finishes the log and removes temporary native libraries after Java exits. Reopening Nova does not reconnect to that session.
+
+          ### Checks and limits
+
+          [Windows and Linux CI](https://github.com/werder614-sys/CraftMind-Nova/actions/runs/49915904009) exercised both native WebViews with isolated test data and opened both packaged applications. During migration, the Linux preparation check reused five Minecraft 1.21.1 instances from v0.3.0. A separate Linux test called Play and the close handlers directly. The Minecraft demo reached the menu with Fabric 0.16.10, Fabric API and Sodium, then exited with code 0.
+
+          **Demo only.** Microsoft sign-in, entitlement checks and multiplayer remain pending. A real Windows game session and the full sequence from a click inside Wails to the game menu have not been verified.
+
+          The two CLI binaries are optional. The source ZIP contains the project files. Nova obtains Java, game files and mods separately. The [v0.3.0 browser release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) remains available.
+          NOTES
+          cd "$RUNNER_TEMP/assets"
+          files=(CraftMind-Nova.exe craftmind-cli.exe CraftMind-Nova-linux-x64 craftmind-cli-linux-x64 CraftMind-Nova-v0.3.1-source.zip SHA256SUMS.txt)
+          test -z "$(gh api "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == "v0.3.1") | .id')"
+          test -z "$(gh api "repos/$GH_REPO/git/matching-refs/tags/v0.3.1" --jq '.[] | select(.ref == "refs/tags/v0.3.1") | .ref')"
+          gh release create v0.3.1 --target "$RELEASE_SHA" --draft --title 'CRAFTMIND nova v0.3.1 · Wails Desktop' --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}"
+          draft_id=$(gh api "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == "v0.3.1" and .draft) | .id')
+          test -n "$draft_id"
+          test "$(gh api "repos/$GH_REPO/releases/$draft_id" --jq .target_commitish)" = "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/releases/$draft_id/assets" --jq '.[] | (.digest | sub("^sha256:"; "")) + "  " + .name' | LC_ALL=C sort > "$RUNNER_TEMP/actual"
+          LC_ALL=C sort "$RUNNER_TEMP/expected" | diff -u - "$RUNNER_TEMP/actual"
+          gh release edit v0.3.1 --draft=false --latest
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.3.1" --jq .object.sha)" = "$RELEASE_SHA"
+          gh release view v0.3.1 --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[].name]}'
