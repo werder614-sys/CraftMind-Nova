@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -21,6 +22,25 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
+
+// WebView2 initializes its COM apartment on the initial OS thread in init.
+// testing runs each test on another goroutine, so dispatch Wails back to
+// the same thread used by the production main function.
+var runWindow = make(chan func())
+
+func TestMain(m *testing.M) {
+	goruntime.LockOSThread()
+	result := make(chan int)
+	go func() { result <- m.Run() }()
+	for {
+		select {
+		case run := <-runWindow:
+			run()
+		case code := <-result:
+			os.Exit(code)
+		}
+	}
+}
 
 // This test-only transport keeps all metadata and payloads in memory. The
 // first transfer waits for a real cancellation from the native window.
@@ -89,7 +109,9 @@ func TestNativeWindow(t *testing.T) {
 	cfg.OnDomReady = func(ctx context.Context) {
 		runtime.WindowExecJS(ctx, nativeScript)
 	}
-	err := wails.Run(cfg)
+	finished := make(chan error, 1)
+	runWindow <- func() { finished <- wails.Run(cfg) }
+	err := <-finished
 	app.close()
 	app.service.Wait()
 	if err != nil {
