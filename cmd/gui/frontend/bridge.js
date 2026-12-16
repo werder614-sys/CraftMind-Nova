@@ -1,0 +1,26 @@
+// The production Wails runtime injects these bindings into the main WebView.
+// Keep toolkit access here so components can work with ordinary promises.
+export function message(error) {
+  const text = typeof error === "string" ? error : error?.message;
+  return text || "Не удалось выполнить действие. Повторите попытку.";
+}
+
+export function desktop(host = window) {
+  const app = host.go?.main?.App;
+  const runtime = host.runtime;
+  if (!app || !runtime) throw new Error("Не удалось подключиться к Wails. Перезапустите CRAFTMIND nova.");
+
+  return {
+    initial: () => app.Initial(),
+    catalog: () => app.Catalog(),
+    loaders: (mc, loader) => app.Loaders(mc, loader),
+    instances: root => app.Instances(root),
+    discoverJava: () => app.DiscoverJava(),
+    install: request => app.Install(request),
+    check: request => app.Check(request),
+    play: request => app.Play(request),
+    interrupt: job => job.PID ? app.Stop(job.ID, job.PID) : app.Cancel(job.ID),
+    onStatus: listener => runtime.EventsOn("nova:status", listener),
+    quit: () => runtime.Quit()
+  };
+}

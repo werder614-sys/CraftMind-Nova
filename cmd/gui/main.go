@@ -2,80 +2,57 @@ package main
 
 import (
 	"context"
-	"flag"
-	"fmt"
-	"net"
-	"net/http"
+	"embed"
+	"io/fs"
 	"os"
-	"os/signal"
-	"path/filepath"
-	"runtime"
-	"time"
+
+	"craftmind.local/nova/internal/launcher"
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
 )
 
-func dataFolder() (string, error) {
-	if runtime.GOOS == "windows" {
-		const old = `C:\Craftmind\NovaData`
-		if info, err := os.Stat(old); err == nil && info.IsDir() {
-			return old, nil
-		}
-		if local := os.Getenv("LOCALAPPDATA"); filepath.IsAbs(local) {
-			return filepath.Join(local, "Craftmind", "NovaData"), nil
-		}
-	}
-	dir, err := os.UserHomeDir()
+//go:embed frontend
+var resources embed.FS
+
+func desktop(app *App) *options.App {
+	assets, err := fs.Sub(resources, "frontend")
 	if err != nil {
-		return "", err
+		panic(err)
 	}
-	return filepath.Join(dir, "Craftmind", "NovaData"), nil
+	messages := windows.DefaultMessages()
+	messages.ContactAdmin = "Для CRAFTMIND nova требуется Microsoft Edge WebView2 Runtime. Установите или обновите среду WebView2 и повторите запуск."
+	messages.Error = "CRAFTMIND nova"
+	messages.Webview2NotInstalled = "Отсутствует актуальная версия Microsoft Edge WebView2 Runtime."
+	messages.WebView2ProcessCrash = "Процесс WebView2 завершился с ошибкой. Перезапустите CRAFTMIND nova."
+	return &options.App{
+		Title: "CRAFTMIND nova", Width: 1180, Height: 840, MinWidth: 560, MinHeight: 540,
+		BackgroundColour: options.NewRGB(14, 20, 29),
+		AssetServer:      &assetserver.Options{Assets: assets},
+		Windows:          &windows.Options{Theme: windows.Dark, Messages: messages, WindowClassName: "CraftMindNova"},
+		DragAndDrop:      &options.DragAndDrop{DisableWebViewDrop: true},
+		Bind:             []any{app}, ErrorFormatter: launcher.FormatError,
+		OnStartup:     app.startup,
+		OnBeforeClose: func(context.Context) bool { app.close(); return false },
+		OnShutdown:    func(context.Context) { app.close() },
+	}
 }
 
-func run(autoOpen bool) error {
-	root, err := dataFolder()
+func run() error {
+	root, err := launcher.DataFolder()
 	if err != nil {
 		return err
 	}
-	ln, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		return err
-	}
-	defer ln.Close()
-	host := ln.Addr().String()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	a := newApp(ctx, host, root)
-	srv := &http.Server{
-		Handler: a.routes(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
-		WriteTimeout: 45 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10,
-	}
-	errs := make(chan error, 1)
-	go func() { errs <- srv.Serve(ln) }()
-	addr := "http://" + host + "/"
-	fmt.Println("CRAFTMIND nova", addr)
-	if autoOpen {
-		go func() {
-			if err := openBrowser(addr); err != nil {
-				alert("Откройте в браузере адрес " + addr)
-			}
-		}()
-	}
-	select {
-	case <-a.quit:
-	case <-ctx.Done():
-	case err = <-errs:
-	}
-	stop()
-	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = srv.Shutdown(shutdown)
-	a.jobs.Wait()
+	app := &App{service: launcher.New(root)}
+	err = wails.Run(desktop(app))
+	app.close()
+	app.service.Wait()
 	return err
 }
 
 func main() {
-	noBrowser := flag.Bool("no-browser", false, "print the local address without opening the system browser")
-	flag.Parse()
-	if err := run(!*noBrowser); err != nil {
+	if err := run(); err != nil {
 		alert("Не удалось открыть CRAFTMIND nova. " + err.Error())
 		os.Exit(1)
 	}
