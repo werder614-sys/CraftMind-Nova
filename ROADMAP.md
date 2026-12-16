@@ -6,13 +6,17 @@
 
 The [reconstructed installer](CHANGELOG.md) now supports Java discovery and provisioning, isolated game instances, cache validation, demo launch and a process console. Vanilla, Fabric, Quilt, Forge and NeoForge reached the demo menu in the [Linux test matrix](README.md#tested-game-configurations). The original v0.2.4 source remains unavailable.
 
+## Desktop migration · Wails
+
+The [desktop preview](docs/DESKTOP.md) uses Wails v2, embedded JavaScript modules, Go bindings and status events. Windows requires WebView2. Linux requires WebKitGTK 4.1. The installer, CLI and saved instances retain their existing formats. The [v0.3.0 release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) remains the browser-based checkpoint.
+
 ## Next verification milestones
 
 ### Windows acceptance test
 
-1. Download the [portable Windows x64 build](README.md#install-and-run) on a standard user account. Use a copy of an earlier data folder and confirm the launcher lists the existing instances.
+1. Download the [Wails Windows x64 build](README.md#install-and-run) on a standard user account. Use a copy of an earlier data folder and confirm the launcher lists the existing instances.
 2. Prepare **Nova Test** with Minecraft 1.21.1, Fabric Loader 0.16.10, Fabric API and Sodium. Check automatic Java setup, cancellation, retry and cache reuse.
-3. Enter a demo nickname, select **Играть**, confirm the demo menu and verify the Fabric version in the current log. Close Minecraft normally and check that worlds and settings remain intact.
+3. Enter a demo nickname, select **Играть**, confirm the demo menu and verify the Fabric version in the current log. Close the launcher window with the game running, then exit Minecraft normally. Check that the log ends with the correct exit code and that worlds and settings remain intact.
 
 ### Microsoft accounts
 
@@ -23,7 +27,7 @@ Minecraft Services API approval is pending. After approval, implement browser si
 ### Loaders and mod catalogs
 
 - Expand the tested game and loader matrix. Use mod requirements to choose compatible versions from official catalogs.
-- Bring Modrinth search from the CLI into the browser interface and resolve dependencies beyond the preset. Add CurseForge later if authorized API access is available.
+- Bring Modrinth search from the CLI into the desktop interface and resolve dependencies beyond the preset. Add CurseForge later if authorized API access is available.
 
 ### Build a pack from the player's mod list
 
@@ -34,4 +38,4 @@ Minecraft Services API approval is pending. After approval, implement browser si
 
 ### Later work
 
-Pack import and export, richer account and instance management, visual design and desktop packaging are planned. A Wails shell with React and TypeScript is under consideration.
+Pack import and export, richer account and instance management and visual design remain planned. Wails is the desktop framework.

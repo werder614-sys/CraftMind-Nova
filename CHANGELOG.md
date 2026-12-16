@@ -2,6 +2,16 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Privacy](PRIVACY.md)
 
+## Unreleased · Wails desktop preview
+
+- Open the existing Russian interface in a native Wails window. Embed its modules and styles, remove the browser launcher, the `-no-browser` option, local HTTP routes and status polling.
+- Use typed bindings for actions and queries. Publish ordered progress and console snapshots through Wails events. Keep the installer, Java manager, launch engine, CLI and existing data directories.
+- Cancel preparation when the window closes. A running game continues with a background log reader until exit. A separate Stop action checks the operation and process IDs and requires confirmation.
+- Build with Go 1.26 or newer. Windows now requires WebView2 Runtime. Linux uses GTK 3 and WebKitGTK 4.1.
+- Exercise the native window with in-memory metadata in CI. Check the packaged executable for embedded resources, a visible window, clean shutdown and absence of a launcher TCP listener.
+
+Microsoft sign-in is still pending. This change keeps the existing demo flow. See [desktop architecture and checks](docs/DESKTOP.md).
+
 ## [v0.3.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) · Launch Engine · 2026-12-15
 
 This checkpoint builds on the reconstructed installer. Windows users can download the portable **CraftMind-Nova.exe** directly from the release. The interface runs in the default browser and needs no WebView2 runtime.

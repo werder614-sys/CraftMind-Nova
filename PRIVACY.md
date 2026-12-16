@@ -4,18 +4,18 @@
 
 ## Which build this covers
 
-This notice describes **v0.3.0**. The original v0.2.4 source is missing, so the data handling of that older Windows executable has not been independently verified.
+This notice covers the **0.3.0-wails desktop preview**. The [v0.3.0 privacy notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.0/PRIVACY.md) covers the earlier browser build. The original v0.2.4 source is missing, so the data handling of that older Windows executable has not been independently verified.
 
 ## What happens today
 
 ### On your computer
 
-- The GUI starts a local HTTP server on `127.0.0.1` and opens the system browser. The form sends the instance name, data folder, Minecraft version, loader settings and optional mod selection to that local process.
+- The desktop app loads its interface from the executable. The embedded WebView uses native Wails bindings to pass local settings and actions to Go. The launcher opens no TCP port for the interface. WebView2 on Windows and WebKitGTK on Linux may keep a local profile and cache under the operating system user account.
 - The selected folder contains shared assets, game versions and libraries. Each `instances/<name>/` folder has its own `instance.json` with settings and installation status, plus directories for mods, configuration, saves, resource packs and logs.
-- The launch form sends a demo nickname, memory limit and optional Java path to the same local server. The game receives a local identifier derived from the nickname. This is a demo identity. It grants no online account access.
+- The launch form sends a demo nickname, memory limit and optional Java path directly to the application. The game receives a local identifier derived from the nickname. This is a demo identity. It grants no online account access.
 - Java discovery probes local Java executables. Automatic installation stores verified files under `runtimes/`. Forge and NeoForge run their client installers in temporary directories. Only use Java, mods and installers from sources you trust.
 - The launcher keeps recent console output in memory and writes a limited, filtered copy to `instances/<name>/logs/nova-*.log`. The game and mods can create their own logs and crash reports containing nicknames, identifiers, paths and hardware information. Review all logs before sharing them.
-- Selecting **Завершить** (Quit) stops the local server. Closing the tab alone leaves it running. Browser history and downloaded files can remain on the device.
+- Closing the window cancels pending preparation. An active Minecraft process continues. A background part of Nova captures and filters its output until Java exits, then closes the log and removes temporary native libraries. Close Minecraft before leaving a shared computer.
 - This build has no Microsoft sign-in, project analytics or automatic crash upload. It never needs a Microsoft password.
 
 ### Network requests

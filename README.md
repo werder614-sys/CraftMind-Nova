@@ -4,28 +4,30 @@
 
 An independent launcher for **Minecraft: Java Edition**. Create isolated instances, prepare the required Java runtime and launch Minecraft's built-in demo. The longer-term goal is to [choose mods first](ROADMAP.md#build-a-pack-from-the-players-mod-list) and find a compatible game version and loader from that list.
 
-**[Download the Windows x64 launcher](https://github.com/werder614-sys/CraftMind-Nova/releases/latest/download/CraftMind-Nova.exe)** · [Latest release and checksums](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/latest/download/CraftMind-Nova-linux-x64)
+**[Wails builds and checks](https://github.com/werder614-sys/CraftMind-Nova/actions/workflows/verify.yml)** · [Latest public release](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [Desktop architecture](docs/DESKTOP.md)
 
-> **v0.3.0 · Launch Engine checkpoint**
+> **Desktop preview · 0.3.0-wails**
+> This branch opens a standalone Wails window. The [v0.3.0 release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) is the earlier browser-based checkpoint. Its [Windows EXE](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.0/CraftMind-Nova.exe) is still available.
 >
-> This build supports local nicknames in demo mode. Microsoft sign-in is pending API approval. An offline nickname does not grant game ownership, a full session or multiplayer access.
+> Microsoft sign-in is pending API approval. A local nickname selects the built-in demo. It grants no full game session or multiplayer access.
 
 ## Install and run
 
-1. Download **CraftMind-Nova.exe** from the release assets and save it in a writable location. If needed, compare its SHA-256 with `SHA256SUMS.txt` from the same release. The portable EXE needs no installer or administrator privileges. It is unsigned.
-2. Open the EXE. The Russian interface opens in your default web browser. **WebView2 is not required.** HTML, CSS, JavaScript and icons are embedded. The executable starts an HTTP server bound to `127.0.0.1` on a random port.
+1. **Windows x64** · Choose a successful Wails build in [GitHub Actions](https://github.com/werder614-sys/CraftMind-Nova/actions/workflows/verify.yml) for the desired commit. Sign in to GitHub, download `CRAFTMIND-nova-windows-x64` under **Artifacts** and extract the ZIP. CI stores artifacts for 30 days. The portable, unsigned **CraftMind-Nova.exe** contains the interface and icons. `craftmind-cli.exe` is optional. Compare the executable's SHA-256 with `SHA256SUMS.txt`.
+2. Open **CraftMind-Nova.exe**. Windows requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), usually installed on current Windows systems. If it is missing, install or update the Evergreen Runtime before starting the launcher. Nova runs as a standard user. The desktop window needs no separate browser, local HTTP listener or Node.js.
 3. Choose a writable **Папка данных** (data folder). For an existing installation, select the folder containing `instances`, `assets` and `versions`. For a first install, keep **Nova Test**, Minecraft **1.21.1**, Fabric **0.16.10**, Fabric API and Sodium, then choose **Установить сборку**. Wait for **Файлы установлены**.
 4. In **Мои сборки**, enter an offline nickname of 3–16 ASCII letters, digits or underscores. The default heap is up to 4,096 MiB, limited by available memory. Leave the Java path blank to detect or download Java, or specify the trusted Java home or executable in the Java section.
 5. Choose **Проверить** to prepare the instance without starting Minecraft, or **Играть** to launch the demo. These actions read the saved instance. The form on the left installs files or checks an existing installation for missing downloads.
-6. See **Журнал и игровая консоль** for progress and process output. Save your world before closing Minecraft. **Остановить игру** requests shutdown and can terminate an unresponsive process after 15 seconds. Choose **Завершить** to stop the launcher. Closing the tab alone leaves the local server running.
+6. **Журнал и игровая консоль** shows progress, console output and the exit code. Save the world before using **Остановить игру**. After confirmation this action requests a clean shutdown and can terminate an unresponsive game after 15 seconds.
+7. Close the window or choose **Завершить** to leave Nova. This cancels unfinished preparation and downloads. Once launch has started, Minecraft stays open. Nova keeps a background process to drain output, finish the log and clean up temporary native libraries after Java exits. A new window cannot reconnect to this session. Close the game normally before modifying its instance.
 
 The first setup requires internet access. Installation and catalog refreshes contact providers. A prepared instance can reuse verified files without a fresh catalog lookup on Play. The game, loaders and mods may make independent network requests.
 
-On **Linux x64**, install a desktop browser and `xdg-open`, mark `CraftMind-Nova-linux-x64` executable and run it. A graphics driver compatible with your Minecraft version is required. The optional `-no-browser` flag prints the local address for a terminal session.
+On **Linux x64**, install GTK 3 and WebKitGTK 4.1, extract `CRAFTMIND-nova-linux-x64` and give `CraftMind-Nova-linux-x64` execute permission. Use a graphical session with a compatible OpenGL driver for Minecraft.
 
 ## Tested game configurations
 
-The following **Minecraft 1.21.1** configurations reached the demo main menu on Linux x64 using Java **21.0.13.1**. Each game process then exited with code 0. Verification used the launch engine and a private software-rendered display. These results cover the listed versions only.
+The earlier **v0.3.0** launch engine reached the demo menu on Linux x64 with Java **21.0.13.1** for each configuration below. The Wails migration reused those five installations through the new **Check** binding without downloading files or changing instance records. A separate Linux test invoked **Play** for Nova Test, called the window close handlers after Fabric became active, then observed the Minecraft demo menu and a normal exit with code 0.
 
 | Configuration | Version | Source and installation |
 | --- | --- | --- |
@@ -39,11 +41,13 @@ Forge and NeoForge installation in the test environment used a separate Java cop
 
 ## Architecture and data
 
-The backend uses Go and its standard library. The local browser UI uses plain HTML, CSS and JavaScript. Game and mod files are downloaded from providers and are not bundled in the executables.
+Wails v2.17.3 hosts the embedded HTML, CSS and JavaScript. The frontend calls typed Go methods and listens for job snapshots. All provider access stays in Go. The [desktop architecture](docs/DESKTOP.md) covers the bindings, event ordering, process ownership and tests.
 
 | Component | Responsibility |
 | --- | --- |
-| [cmd/gui](cmd/gui) | Embedded UI, local HTTP API, one active task at a time, progress, cancellation and console |
+| [cmd/gui](cmd/gui) | Native window, Wails lifecycle, bindings and the confirmation dialog for stopping a game |
+| [cmd/gui/frontend](cmd/gui/frontend) | Shared UI state, native adapter, catalog, library, Java settings, actions, progress and console |
+| [internal/launcher](internal/launcher) | Operation coordination, background work, cancellation, progress snapshots, error messages and window shutdown |
 | [install](install) | Provider catalogs, instance records, inherited profiles, loader installers, bounded downloads, hash checks, atomic writes and cache repair |
 | [internal/javaruntime](internal/javaruntime) | Probe local Java and manual paths, validate the required major version and architecture. The installer provisions matching Mojang runtimes on Windows and Linux x64 |
 | [internal/launch](internal/launch) | Platform rules, classpath, native libraries, JVM and game arguments, heap limits, working directory, process shutdown, exit codes and new crash reports |
@@ -54,31 +58,46 @@ Windows reuses `C:\Craftmind\NovaData` when present. Otherwise it defaults to `%
 
 ## Build and test
 
-Use **Go 1.25 or newer**. CI pins Go 1.27.5. No frontend package manager or external Go modules are required. Run these commands from the repository root.
+Use **Go 1.26 or newer** for Wails v2.17.3. CI pins Go 1.27.5. Run commands from the repository root. Go embeds the frontend modules directly. The Wails CLI and a JavaScript package installation are optional. Node.js is used only for the frontend tests.
 
 ```sh
+go mod download
+go mod verify
 go test ./...
 go vet ./...
-go run ./cmd/gui
+node cmd/gui/testdata/frontend.test.js
 ```
 
-Build on Windows x64, or set `GOOS=windows` and `GOARCH=amd64` when cross-compiling.
+### Windows x64
+
+Run these commands on Windows x64. For a cross-build on Linux, prefix the first command with `GOOS=windows GOARCH=amd64 CGO_ENABLED=0`. The Wails production tags are required. The `wv2runtime.error` policy reports a missing runtime without starting an installer or opening a browser.
 
 ```sh
-go build -trimpath -buildvcs=false -ldflags="-s -w -H windowsgui" -o CraftMind-Nova.exe ./cmd/gui
+go build -mod=readonly -trimpath -buildvcs=false -tags desktop,production,wv2runtime.error -ldflags="-s -w -H windowsgui" -o CraftMind-Nova.exe ./cmd/gui
 go build -trimpath -buildvcs=false -ldflags="-s -w" -o craftmind-cli.exe ./cmd/craftmind
 ```
 
-For Linux x64, run `go build -trimpath -buildvcs=false -ldflags="-s -w" -o CraftMind-Nova-linux-x64 ./cmd/gui`. [GitHub Actions](https://github.com/werder614-sys/CraftMind-Nova/actions/workflows/verify.yml) runs tests and package checks on both systems and the race detector on Linux. Tests use synthetic provider data and local child processes. They do not authenticate a Minecraft account.
+Double-click **CraftMind-Nova.exe** to start it.
+
+### Linux x64
+
+On Debian or Ubuntu, install `build-essential`, `pkg-config`, `libgtk-3-dev` and `libwebkit2gtk-4.1-dev`. Enable CGO and use a graphical session.
+
+```sh
+CGO_ENABLED=1 go build -mod=readonly -trimpath -buildvcs=false -tags desktop,production,webkit2_41 -ldflags="-s -w" -o CraftMind-Nova-linux-x64 ./cmd/gui
+./CraftMind-Nova-linux-x64
+```
+
+[GitHub Actions](.github/workflows/verify.yml) runs Go and JavaScript tests, drives an isolated Wails window using fixture metadata, then starts each packaged GUI and checks for a native window, no launcher TCP listener and a clean close. Linux also runs the Go race detector. See [native test instructions](docs/DESKTOP.md#testing).
 
 The optional CLI accepts `search sodium`, `versions sodium`, `catalog`, `demo ROOT`, `install ROOT MC` and `loader ROOT MC LOADER VERSION`. Its `demo` command downloads sample files. Pipe [demo.json](demo.json) to the CLI without arguments to try the target analyzer.
 
 ## Known limitations and future work
 
 - Live Microsoft OAuth, Xbox Live, XSTS, Minecraft Services, entitlement checks, profile retrieval and secure refresh-token storage remain pending. Only the built-in demo is available.
-- Full interactive Windows gameplay and the complete click-through from browser to game were not verified for this checkpoint. The Linux menu tests were separate from automated UI checks.
+- A complete Windows game session and the full sequence from a click inside Wails to the real game menu remain unverified. The native UI and the real Fabric session were tested separately.
 - Legacy profiles, unfamiliar JVM options and unsupported installer formats can be rejected. The loader catalog is broader than the test matrix. Java download support targets x64 Windows and Linux.
-- The mods-first builder, recursive dependency solver, pack import/export, CurseForge integration and native desktop shell are [planned](ROADMAP.md). The CLI analyzer evaluates declared targets only.
+- The mods-first builder, recursive dependency solver, pack import/export and CurseForge integration are [planned](ROADMAP.md). The CLI analyzer evaluates declared targets only.
 
 ## History and independence
 
