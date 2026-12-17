@@ -52,3 +52,20 @@ func TestIdentityBoundary(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlineProfileAndXboxIdentifiers(t *testing.T) {
+	p := Profile{Name: "Ab", UUID: "11111111111111111111111111111111"}
+	if _, err := Online(p, Owned, "18446744073709551615", Sensitive("sample")); err != nil {
+		t.Fatal("existing short name or unsigned XUID", err)
+	}
+	for _, id := range []string{"", "0", "0123", "-1", "+9", "a", "18446744073709551616"} {
+		if _, err := Online(p, Owned, id, Sensitive("sample")); err != ErrSession {
+			t.Fatal("invalid XUID accepted")
+		}
+	}
+	for _, value := range []string{"", "abc\ndef", "@file", "invalid argument"} {
+		if _, err := Online(p, Owned, "123", Sensitive(value)); err != ErrSession {
+			t.Fatal("invalid token accepted")
+		}
+	}
+}

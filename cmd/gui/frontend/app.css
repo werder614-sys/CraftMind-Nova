@@ -63,7 +63,7 @@ input:enabled:hover, select:enabled:hover { border-color: #62839c; }
 .hint, .feedback, .error, .counts, #path { font-size: 13px; color: var(--muted); margin-top: 7px; overflow-wrap: anywhere; }
 .error, .feedback:not(:empty) { margin-top: 12px; }
 .error:empty, .feedback:empty, #path:empty { display: none; }
-.error { color: var(--danger); }
+.error, .feedback[data-state="error"], .hint[data-state="error"] { color: var(--danger); }
 .primary { width: 100%; min-height: 46px; color: #061822; margin-top: 22px; background: var(--accent); font-weight: 680; gap: 10px; }
 .primary:enabled:hover { background: #98e9ff; }
 .accounts { margin-bottom: 20px; padding: 14px 22px; }

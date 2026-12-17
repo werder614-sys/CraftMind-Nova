@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"regexp"
+	"strconv"
 )
 
 var (
@@ -81,11 +82,20 @@ type Profile struct {
 }
 
 var uuid = regexp.MustCompile(`^[0-9a-f]{32}$`)
-var xuid = regexp.MustCompile(`^[1-9][0-9]{0,19}$`)
+
+// Legacy Java profiles can predate the current three-character minimum.
+// Only an existing service profile can supply one of these short names.
+var profileName = regexp.MustCompile(`^[A-Za-z0-9_]{1,16}$`)
 
 func ValidUUID(s string) bool { return uuid.MatchString(s) && s != "00000000000000000000000000000000" }
-func ValidXUID(s string) bool { return xuid.MatchString(s) }
-func (p Profile) Valid() bool { return ValidUUID(p.UUID) && nickname.MatchString(p.Name) }
+func ValidXUID(s string) bool {
+	if s == "" || len(s) > 20 || s[0] == '0' {
+		return false
+	}
+	_, err := strconv.ParseUint(s, 10, 64)
+	return err == nil
+}
+func (p Profile) Valid() bool { return ValidUUID(p.UUID) && profileName.MatchString(p.Name) }
 
 // A caller must obtain a live Minecraft entitlement and the matching Java
 // profile. No Xbox or Microsoft credential is ever passed to the game.
@@ -96,7 +106,7 @@ func Online(p Profile, license License, id string, token Secret) (Identity, erro
 	if !p.Valid() {
 		return Identity{}, ErrProfile
 	}
-	if !ValidXUID(id) || token.Empty() {
+	if !ValidXUID(id) || !ValidToken(token.Value()) {
 		return Identity{}, ErrSession
 	}
 	return Identity{Name: p.Name, UUID: p.UUID, XUID: id, access: token}, nil

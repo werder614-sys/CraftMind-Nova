@@ -72,7 +72,11 @@ func (c Client) Login(ctx context.Context, ticket xbox.Ticket) (Session, error) 
 	if !auth.ValidXUID(id) {
 		return Session{}, auth.ErrResponse
 	}
-	return Session{Access: auth.Sensitive(data.Access), XUID: id, Expires: issued.Add(time.Duration(data.Expires) * time.Second)}, nil
+	session := Session{Access: auth.Sensitive(data.Access), XUID: id, Expires: issued.Add(time.Duration(data.Expires) * time.Second)}
+	if !session.Usable(time.Now()) {
+		return Session{}, auth.ErrResponse
+	}
+	return session, nil
 }
 
 // Some XSTS responses supply only the user hash. The access token received

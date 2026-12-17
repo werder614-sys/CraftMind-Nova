@@ -1,8 +1,6 @@
 package minecraft
 
 import (
-	"craftmind.local/nova/internal/auth"
-	"craftmind.local/nova/internal/auth/xbox"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -10,6 +8,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"craftmind.local/nova/internal/auth"
+	"craftmind.local/nova/internal/auth/xbox"
 )
 
 type roundTrip func(*http.Request) (*http.Response, error)
@@ -92,5 +93,71 @@ func TestProfileAndTextures(t *testing.T) {
 	c = fixture(func(*http.Request) (*http.Response, error) { return response(404, `{"error":"untrusted"}`) })
 	if _, err := c.Profile(t.Context(), session()); err != auth.ErrProfile {
 		t.Fatal(err)
+	}
+}
+
+func TestCompatibilityRoutesOnlyOnMissingEndpoints(t *testing.T) {
+	for _, missing := range []int{http.StatusNotFound, http.StatusMethodNotAllowed} {
+		var calls int
+		var requestID string
+		client := fixture(func(r *http.Request) (*http.Response, error) {
+			calls++
+			if r.URL.Scheme != "https" || r.URL.Host != "api.minecraftservices.com" {
+				t.Fatal("wrong service")
+			}
+			switch r.URL.Path {
+			case "/authentication/login_with_xbox":
+				return response(missing, "")
+			case "/launcher/login":
+				var fields map[string]string
+				if r.Method != "POST" || r.Header.Get("Authorization") != "" ||
+					json.NewDecoder(r.Body).Decode(&fields) != nil ||
+					fields["xtoken"] != "XBL3.0 x=23;unit" || fields["platform"] != "PC_LAUNCHER" {
+					t.Fatal("launcher login format")
+				}
+				return response(200, `{"access_token":"sample-game","token_type":"Bearer","xuid":"1122","expires_in":3600}`)
+			case "/entitlements/license":
+				requestID = r.URL.Query().Get("requestId")
+				return response(missing, "")
+			case "/entitlements/mcstore":
+				if requestID == "" || requestID != r.URL.Query().Get("requestId") ||
+					r.Method != "GET" || r.Header.Get("Authorization") != "Bearer sample-game" {
+					t.Fatal("entitlement format")
+				}
+				return response(200, `{"items":[{"name":"product_minecraft"}]}`)
+			}
+			t.Fatal("unexpected route")
+			return nil, nil
+		})
+		s, err := client.Login(t.Context(), xbox.Ticket{Hash: "23", Token: auth.Sensitive("unit")})
+		if err != nil || s.XUID != "1122" {
+			t.Fatal("login", err)
+		}
+		if license, err := client.License(t.Context(), s); err != nil || license != auth.Owned || calls != 4 {
+			t.Fatal("license", err)
+		}
+	}
+}
+
+func TestLoginDenialsAndIncompleteResponsesAreFinal(t *testing.T) {
+	ticket := xbox.Ticket{Hash: "23", Token: auth.Sensitive("unit")}
+	for _, tc := range []struct {
+		status int
+		raw    string
+		want   error
+	}{
+		{401, `{"error":"denied"}`, auth.ErrSignIn},
+		{403, `{"error":"client"}`, auth.ErrRegistration},
+		{429, "", auth.ErrMinecraftDown},
+		{503, "", auth.ErrMinecraftDown},
+		{200, `{"access_token":"sample-game","token_type":"Bearer","expires_in":3600}`, auth.ErrResponse},
+		{200, `{"access_token":"sample-game","token_type":"Bearer","expires_in":30,"xuid":123}`, auth.ErrResponse},
+		{200, `{"access_token":"sample-game","token_type":"Bearer","expires_in":3600,"xuid":"0"}`, auth.ErrResponse},
+	} {
+		calls := 0
+		client := fixture(func(*http.Request) (*http.Response, error) { calls++; return response(tc.status, tc.raw) })
+		if s, err := client.Login(t.Context(), ticket); err != tc.want || !s.Access.Empty() || calls != 1 {
+			t.Fatal("unexpected login outcome", tc.status, err)
+		}
 	}
 }
