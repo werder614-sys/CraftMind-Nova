@@ -24,7 +24,7 @@ func TestBoundSurface(t *testing.T) {
 	for i := range reflect.TypeOf(app).NumMethod() {
 		methods = append(methods, reflect.TypeOf(app).Method(i).Name)
 	}
-	if strings.Join(methods, ",") != "Cancel,Catalog,Check,DiscoverJava,Initial,Install,Instances,Loaders,Play,Stop" {
+	if strings.Join(methods, ",") != "Cancel,CancelAccount,Catalog,Check,DiscoverJava,Initial,Install,Instances,Loaders,Play,RefreshAccount,RemoveAccount,SelectAccount,SignIn,SignOut,Stop" {
 		t.Fatal("review the exported desktop API", methods)
 	}
 	for _, file := range []string{"index.html", "app.css", "app.js", "bridge.js", "store.js", "view.js", "components/actions.js", "components/catalog.js", "components/java.js", "components/library.js", "components/progress.js"} {
@@ -34,7 +34,7 @@ func TestBoundSurface(t *testing.T) {
 		}
 	}
 	s := app.Initial()
-	if s.Status.Busy || s.Settings.Root != root || s.Settings.Microsoft != "pending" || s.Settings.Memory.Default > s.Settings.Memory.Max {
+	if s.Status.Busy || s.Settings.Root != root || s.Settings.Microsoft != "enabled" || s.Settings.Memory.Default > s.Settings.Memory.Max {
 		t.Fatal(s)
 	}
 	if _, err := app.Install(install.Request{Root: "relative"}); err == nil {
