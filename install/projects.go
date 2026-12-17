@@ -45,6 +45,15 @@ const wishLimit = 4 << 20
 
 // One sidecar per instance keeps old records and world directories untouched.
 func Wishlist(dir, name string, change *content.Item, remove bool) ([]content.Item, error) {
+	return wishlist(dir, name, change, remove, false)
+}
+
+// EditWish only changes local classification and choices on an existing item.
+func EditWish(dir, name string, change content.Item) ([]content.Item, error) {
+	return wishlist(dir, name, &change, false, true)
+}
+
+func wishlist(dir, name string, change *content.Item, remove, edit bool) ([]content.Item, error) {
 	wishMu.Lock()
 	defer wishMu.Unlock()
 	if validateRoot(dir) != nil || !validInstanceName(name) {
@@ -82,7 +91,16 @@ func Wishlist(dir, name string, change *content.Item, remove bool) ([]content.It
 		return nil, content.ErrInvalid
 	}
 	match := func(i content.Item) bool { return i.Source == change.Source && i.ID == change.ID }
-	if remove {
+	if edit {
+		idx := slices.IndexFunc(items, match)
+		if idx < 0 || items[idx].Kind != "mod" {
+			return nil, content.ErrInvalid
+		}
+		items[idx].Role, items[idx].Choice = change.Role, change.Choice
+		if !items[idx].Valid() {
+			return nil, content.ErrInvalid
+		}
+	} else if remove {
 		items = slices.DeleteFunc(items, match)
 	} else if !slices.ContainsFunc(items, match) {
 		items = append(items, *change)

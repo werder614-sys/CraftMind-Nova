@@ -21,3 +21,6 @@ func (a *App) Wishlist(dir, name string) ([]content.Item, error) {
 func (a *App) ChangeWishlist(dir, name string, item content.Item, remove bool) ([]content.Item, error) {
 	return install.Wishlist(dir, name, &item, remove)
 }
+func (a *App) EditWish(dir, name string, item content.Item) ([]content.Item, error) {
+	return install.EditWish(dir, name, item)
+}

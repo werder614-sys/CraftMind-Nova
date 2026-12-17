@@ -17,7 +17,44 @@ import (
 type Item struct {
 	ID, Source, Kind, Title, Author, Icon, Description string
 	Downloads                                          int64
+	Role                                               string    `json:",omitempty"`
+	Choice                                             *Decision `json:",omitempty"`
 }
+
+// Role and Choice belong to a local wishlist, never to the provider.
+type Decision struct {
+	Exclude, Defer   bool
+	Replacement, Pin string
+	Parents          []string
+}
+
+func (i Item) validSelection() bool {
+	if i.Role == "" && i.Choice == nil {
+		return true
+	}
+	if i.Kind != "mod" || !slices.Contains([]string{"", "core", "addon", "library", "integration", "optional"}, i.Role) {
+		return false
+	}
+	c := i.Choice
+	if c == nil {
+		return true
+	}
+	if c.Exclude && c.Defer || len(c.Parents) > 64 || c.Replacement == i.ID {
+		return false
+	}
+	for _, id := range []string{c.Pin, c.Replacement} {
+		if id != "" && !ident.MatchString(id) {
+			return false
+		}
+	}
+	for j, id := range c.Parents {
+		if id == i.ID || !ident.MatchString(id) || slices.Contains(c.Parents[:j], id) {
+			return false
+		}
+	}
+	return true
+}
+
 type Query struct {
 	Text, Kind, Source, MC, Loader, Category, Sort string
 	Offset                                         int
@@ -45,6 +82,9 @@ func (q Query) Valid() bool {
 	return len(q.Text) <= 500 && q.Offset >= 0 && q.Offset <= 9900 && slices.Contains(kinds, q.Kind) && slices.Contains(sorts, q.Sort) && slices.Contains(loaders, q.Loader) && filter.MatchString(q.MC) && filter.MatchString(q.Category)
 }
 func (i Item) Valid() bool {
+	if !i.validSelection() {
+		return false
+	}
 	if !ident.MatchString(i.ID) || !slices.Contains(kinds, i.Kind) || !slices.Contains([]string{"modrinth", "curseforge"}, i.Source) || strings.TrimSpace(i.Title) == "" || len(i.Title) > 512 || len(i.Author) > 256 || len(i.Description) > 4096 || len(i.Icon) > 1024 {
 		return false
 	}

@@ -76,3 +76,33 @@ func TestArchiveBoundaries(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalSelection(t *testing.T) {
+	dir := t.TempDir()
+	if err := CreateProject(dir, "A"); err != nil {
+		t.Fatal(err)
+	}
+	i := content.Item{ID: "abc", Source: "modrinth", Kind: "mod", Title: "Original"}
+	if _, err := Wishlist(dir, "A", &i, false); err != nil {
+		t.Fatal(err)
+	}
+	i.Title = "Changed"
+	for _, role := range []string{"library", "core", "integration", "addon", "optional", ""} {
+		i.Role = role
+		i.Choice = &content.Decision{Pin: "v1", Parents: []string{"xyz"}}
+		if _, err := EditWish(dir, "A", i); err != nil {
+			t.Fatal(err)
+		}
+		l, err := Wishlist(dir, "A", nil, false)
+		if err != nil || len(l) != 1 || l[0].Role != role || l[0].Choice.Pin != "v1" || l[0].Title != "Original" {
+			t.Fatal(l, err)
+		}
+	}
+	i.Role = "unknown"
+	if _, err := EditWish(dir, "A", i); err == nil {
+		t.Fatal("invalid category")
+	}
+	if files, _ := os.ReadDir(filepath.Join(dir, "instances", "A")); len(files) != 2 {
+		t.Fatal(files)
+	}
+}
