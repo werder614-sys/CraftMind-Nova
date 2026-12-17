@@ -1,3 +1,4 @@
+import {baskets} from "./baskets.js";
 import {$, el, feedback, cover, numbers, values, controls} from "../view.js";
 import {message} from "../bridge.js";
 import {locked} from "../store.js";
@@ -39,7 +40,7 @@ export function setupBrowse(api, store, actions) {
     }
   }
 
-  async function wishes(item, remove = false) {
+  async function wishes(item, remove = false, edit = false) {
     const {libraryRoot, active} = store.state;
     const current = store.query("wishes");
     if (!active) {
@@ -48,7 +49,7 @@ export function setupBrowse(api, store, actions) {
     }
     store.update(item ? {savingWish:true, wishError:""} : {wishes:[], loadingWishes:true, savingWish:false, wishError:""});
     try {
-      const list = item ? await api.changeWishlist(libraryRoot,active,item,remove) : await api.wishlist(libraryRoot,active);
+      const list = edit ? await api.editWish(libraryRoot,active,item) : item ? await api.changeWishlist(libraryRoot,active,item,remove) : await api.wishlist(libraryRoot,active);
       if (current()) store.update({wishes:list || []});
     } catch (e) {
       if (current()) store.update({wishError:message(e)});
@@ -94,7 +95,9 @@ export function setupBrowse(api, store, actions) {
       (!s.active ? "Создайте или выберите сборку в библиотеке, чтобы сохранять желаемое." :
         list.length ? "Найдено · " + numbers.format(s.total) : "Ничего не найдено. Измените фильтры.")),Boolean(error));
     $("results").replaceChildren();
+    baskets(wish ? list : [], s.savingWish || s.loadingWishes || locked(s), i => wishes(i,false,true), i => wishes(i,true));
     for (const item of list) {
+      if (wish && item.Kind === "mod") continue;
       const card = el("article","result");
       const top = el("div","result-top");
       const info = el("div");

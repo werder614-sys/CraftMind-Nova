@@ -186,3 +186,18 @@ pre { margin-top: 12px; line-height: 1.6; font-size: 12px; color: #cadbe9; white
   .launchInfo { font-size: 13px; }
   .dock { min-height: 76px; }
 }
+
+#baskets { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; margin-bottom: 18px; }
+.bin { padding: 10px; border: 1px dashed #42586f; border-radius: 12px; min-height: 132px; }
+.bin > strong { display: flex; justify-content: space-between; font-size: 14px; padding: 0 2px 9px; }
+.bin b { color: var(--accent); }
+.bin:first-child { grid-column: 1/-1; min-height: 68px; }
+.bin:first-child .wish-list { grid-template-columns: repeat(auto-fill,minmax(205px,1fr)); max-height: 31vh; }
+.bin.over { border-color: var(--accent); background: #193645; }
+.wish-list { display: grid; gap: 8px; max-height: 39vh; overflow-y: auto; }
+.wish { background: var(--panel); padding: 10px; border-radius: 9px; display: grid; grid-template-columns: 32px minmax(0,1fr) 18px; gap: 8px; align-items: center; cursor: grab; }
+.wish .cover { width: 32px; height: 32px; pointer-events: none; }
+.wish strong { display: block; font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wish small { font-size: 11px; }
+.wish select { height: 30px; font-size: 12px; grid-column: 1/-1; padding-left: 5px; }
+@media (max-width: 1030px) { #baskets { grid-template-columns: repeat(auto-fit,minmax(165px,1fr)); } }

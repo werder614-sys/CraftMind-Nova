@@ -18,6 +18,7 @@ export function desktop(host = window) {
     createProject: (root, name) => app.CreateProject(root, name),
     wishlist: (root, name) => app.Wishlist(root, name),
     changeWishlist: (root, name, item, remove) => app.ChangeWishlist(root, name, item, remove),
+    editWish: (root, name, item) => app.EditWish(root, name, item),
     search: query => app.Search(query),
     releases: (id, mc, loader) => app.PackVersions(id, mc, loader),
     installPack: request => app.InstallPack(request),

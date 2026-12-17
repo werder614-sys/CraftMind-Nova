@@ -123,3 +123,13 @@ test("wishlist identity includes the provider and ignores mutable titles", () =>
   assert.equal(includesItem([item], {...item, Source: "curseforge"}), false);
   assert.equal(includesItem([item], {...item, ID: "456"}), false);
 });
+
+import {groups} from "../frontend/components/baskets.js";
+test("five local categories and unassigned mods are independent of pack bookmarks", () => {
+  const item = {Kind:"mod"};
+  const g = groups([item, {...item,Role:"core"}, {Kind:"modpack"}]);
+  assert.equal(Object.keys(g).length,6);
+  assert.deepEqual(g[""],[item]);
+  assert.equal(g.core.length,1);
+  assert.equal(g.addon.length,0);
+});
