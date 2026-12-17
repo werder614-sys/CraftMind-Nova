@@ -2,6 +2,13 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Privacy](PRIVACY.md)
 
+## [v0.6.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.6.0) · Collection builder · 2026-12-17
+
+- Assign wishlist mods to five local roles by dragging cards or using a selector. Keep roles and decisions per project.
+- Analyze Modrinth client versions, availability, transitive requirements, explicit conflicts and fixed dependency versions. Review blockers, optional dependencies and unused libraries.
+- Pin, exclude, defer, specify parents or explicitly approve a candidate replacement. Recalculate before installation.
+- Confirm an installation plan to create a fresh instance with a versioned file manifest. [Linux verification](docs/BUILDER.md) reached the official demo menu with AppleSkin, Sodium and Fabric API.
+
 ## [v0.5.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.5.0) · Library and Discover · 2026-12-17
 
 - Select an instance in the adaptive library. Create an empty project or install a Minecraft version and loader. Use the account menu and shared Play button from either view.

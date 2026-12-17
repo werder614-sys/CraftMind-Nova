@@ -18,6 +18,10 @@ The [account module](docs/AUTHENTICATION.md) adds a system-browser sign-in, sess
 
 The desktop now supports empty projects, library cards, Modrinth discovery and separate wishlists. Supported client archives install into a fresh instance. [Live tests](docs/DISCOVERY.md) cover one Fabric pack and three mods.
 
+## v0.6.0 · Collection builder
+
+[Manual classification and analysis](docs/BUILDER.md) work for one selected Minecraft and loader target. Users can inspect dependency and conflict verdicts, preview substitutions and install a confirmed plan in a separate instance.
+
 ## Next verification milestones
 
 ### Windows acceptance test
@@ -39,8 +43,8 @@ Follow the [manual acceptance steps](docs/AUTHENTICATION.md#manual-acceptance) w
 
 ### Build a pack from the player's mod list
 
-1. Let the player mark mods as required or optional and set priorities.
-2. Compare Minecraft versions and loaders using provider metadata. Follow required dependencies recursively and flag cycles, conflicts and gaps in the data.
+1. Allow fine-grained priorities beyond the five current roles.
+2. Compare multiple Minecraft versions and loaders with the existing dependency analysis.
 3. Rank combinations by how well they cover required mods first, then optional ones. If no combination satisfies every requirement, explain which choices conflict.
 4. Show why each excluded mod was left out and let the player adjust priorities. Distinguish a metadata match from a pack tested in the game.
 

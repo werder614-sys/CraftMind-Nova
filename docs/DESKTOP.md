@@ -19,6 +19,9 @@ The production build uses the `desktop,production` tags. Windows uses the instal
 | `SignOut`, `RemoveAccount`, `CancelAccount` | Clear a local session, remove its profile or cancel a pending operation by its ID. |
 | `Catalog`, `Loaders`, `Instances`, `DiscoverJava` | Read provider metadata, local records and Java details. Catalog requests and probes have separate deadlines. |
 | `Search`, `PackVersions` | Query [catalog providers](../internal/content) and list supported Modrinth archives. |
+| `EditWish`, `Target` | Persist local categories and decisions and read the selected game and loader. |
+| `Analyze`, `Candidates`, `CancelAnalysis` | Run a bounded [collection analysis](BUILDER.md), try alternatives on a copy or cancel the query. |
+| `InstallCollection` | Resolve a confirmed snapshot in Go and start a staged installation. |
 | `InstallPack` | Start a cancellable staged installation using an official version ID. |
 | `CreateProject`, `Wishlist`, `ChangeWishlist` | Create an empty instance and read or change its metadata list. |
 | `Install` | Validate a request and start asynchronous installation or repair. |

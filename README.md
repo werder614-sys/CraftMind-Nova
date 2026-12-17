@@ -4,15 +4,15 @@
 
 An independent launcher for **Minecraft: Java Edition**. Create separate instances, prepare Java and choose a Microsoft account or Minecraft's built-in demo. The longer-term goal is to [choose mods first](ROADMAP.md#build-a-pack-from-the-players-mod-list) and find a compatible game version and loader from that list.
 
-**[Download for Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.5.0/CraftMind-Nova.exe)** · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.5.0/CraftMind-Nova-linux-x64) · [Latest release](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.5.0/SHA256SUMS.txt) · [Desktop architecture](docs/DESKTOP.md)
+**[Download for Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.6.0/CraftMind-Nova.exe)** · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.6.0/CraftMind-Nova-linux-x64) · [Latest release](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.6.0/SHA256SUMS.txt) · [Desktop architecture](docs/DESKTOP.md)
 
-> **[v0.5.0 · Library and Discover](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.5.0)** adds instance cards, Modrinth pack installation and a separate wishlist for each project.
+> **[v0.6.0 · Collection builder](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.6.0)** lets you classify mods, review dependencies and conflicts and install a confirmed plan in a new instance.
 >
 > **Verification status** · Provider responses were simulated in automated tests. The live sign-in, licensed game session and multiplayer still need an [owner test](docs/AUTHENTICATION.md#manual-acceptance). The earlier [v0.3.1 desktop release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.1) remains available.
 
 ## Install and run
 
-1. **Windows x64** · Download [CraftMind-Nova.exe](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.5.0/CraftMind-Nova.exe) to a writable folder. This unsigned portable file contains the interface and icons. The command-line tool is optional. You can compare the executable's SHA-256 with [SHA256SUMS.txt](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.5.0/SHA256SUMS.txt).
+1. **Windows x64** · Download [CraftMind-Nova.exe](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.6.0/CraftMind-Nova.exe) to a writable folder. This unsigned portable file contains the interface and icons. The command-line tool is optional. You can compare the executable's SHA-256 with [SHA256SUMS.txt](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.6.0/SHA256SUMS.txt).
 2. Open **CraftMind-Nova.exe**. Windows requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), usually installed on current Windows systems. If it is missing, install or update the Evergreen Runtime before starting the launcher. Nova runs as a standard user. The desktop window needs no separate browser, local HTTP listener or Node.js.
 3. Open the gear menu. Choose the data folder containing `instances`, `assets` and `versions` or keep the default. In **Библиотека** (Library) select **Создать сборку**. For a first install, keep **Nova Test**, Minecraft **1.21.1**, Fabric **0.16.10**, Fabric API and Sodium, then choose **Установить сборку**.
 4. Open the account menu at the bottom left. Choose **Войти через Microsoft** and finish in the system browser. Nova brings its window back, checks Xbox access and Java Edition entitlements, then shows your Minecraft name, head and access status. If you prefer the built-in demo, choose **Деморежим** and enter 3–16 ASCII letters, digits or underscores.
@@ -22,7 +22,7 @@ An independent launcher for **Minecraft: Java Edition**. Create separate instanc
 
 The first setup requires internet access. Installation and catalog refreshes contact providers. A prepared instance can reuse verified files without a fresh catalog lookup on Play. The game, loaders and mods may make independent network requests.
 
-On **Linux x64**, install GTK 3 and WebKitGTK 4.1, enable a Secret Service keyring for sign-in, download [CraftMind-Nova-linux-x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.5.0/CraftMind-Nova-linux-x64) and give it execute permission. Use a graphical session with a compatible OpenGL driver for Minecraft.
+On **Linux x64**, install GTK 3 and WebKitGTK 4.1, enable a Secret Service keyring for sign-in, download [CraftMind-Nova-linux-x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.6.0/CraftMind-Nova-linux-x64) and give it execute permission. Use a graphical session with a compatible OpenGL driver for Minecraft.
 
 ## Library and Discover
 
@@ -33,6 +33,16 @@ On **Linux x64**, install GTK 3 and WebKitGTK 4.1, enable a Secret Service keyri
 - On Linux we installed [FPS Modpack 2.6](https://modrinth.com/modpack/nJ2Rn3SV/version/RnOABzNk) through Discover and reached the demo menu on Fabric 0.16.7. We also verified independent wishlists across restarts. See the [integration report](docs/DISCOVERY.md).
 
 In the account bar, **Minecraft: Java Edition** appears green for verified access, red for missing access and gray for pending or unknown status.
+
+## Build a collection
+
+1. Create an empty project and add **AppleSkin**, **Sodium** and **Cloth Config API** to its wishlist in Discover.
+2. Open **Желаемое**. Drag AppleSkin to Core, Sodium to Optional and Cloth Config API to Library. You can also use each card's selector. The launcher saves roles immediately without downloading mods.
+3. Choose **Анализ & сборка**, select Minecraft **1.21.1**, Fabric **0.16.10** and click **Анализировать**. In the verified configuration, Nova added Fabric API as a requirement and marked Cloth Config API unused.
+4. Resolve blockers by pinning a version, changing the target, excluding an item or confirming a replacement. Specify the parent core mods of add-ons and integrations where necessary. A deferred issue prevents installation. Run analysis again after a target change.
+5. Click **Посмотреть план установки**, review versions and warnings, choose an unused name and click **Подтвердить установку**. Select the new installation in Library and choose **Играть**. Keep the original project for further edits.
+
+The [Linux integration check](docs/BUILDER.md) reached **Minecraft 1.21.1 Demo (Modded)**. Declared metadata and reachable files cannot guarantee runtime compatibility. Evaluate suggested alternatives manually.
 
 ## Microsoft accounts
 
@@ -68,6 +78,7 @@ Wails v2.17.3 hosts the embedded HTML, CSS and JavaScript. The frontend calls ty
 | [cmd/gui](cmd/gui) | Native window, Wails lifecycle, bindings and the confirmation dialog for stopping a game |
 | [cmd/gui/frontend](cmd/gui/frontend) | Shared UI state, native adapter, catalog, library, Java settings, actions, progress and console |
 | [internal/launcher](internal/launcher) | Operation coordination, background work, cancellation, progress snapshots, error messages and window shutdown |
+| [internal/collection](internal/collection) | Target-specific dependency graph, version constraints, conflicts, roles and substitution previews |
 | [internal/content](internal/content) | Catalog adapters, filters, shared project metadata and Modrinth release selection |
 | [install](install) | Provider catalogs, instance records, inherited profiles, loader installers, bounded downloads, hash checks, atomic writes and cache repair |
 | [internal/javaruntime](internal/javaruntime) | Probe local Java and manual paths, validate the required major version and architecture. The installer provisions matching Mojang runtimes on Windows and Linux x64 |
@@ -122,7 +133,7 @@ The optional CLI accepts `search sodium`, `versions sodium`, `catalog`, `demo RO
 - Live owner sign-in, a paid or subscription account, licensed server access and a complete Windows game session remain unverified. Family settings, server rules and game compatibility can still limit multiplayer.
 - Signed-in preparation requires a current entitlement and Java profile. A cached name or a local demo nickname grants no online privileges. Nova does not renew a running game's session. Restart the game to use a renewed session.
 - Legacy profiles, unfamiliar JVM options and unsupported installer formats can be rejected. The loader catalog is broader than the test matrix. Java download support targets x64 Windows and Linux.
-- CurseForge stays disabled without an API key. The mods-first builder, recursive dependency solver and pack export remain [planned](ROADMAP.md).
+- CurseForge stays disabled without a key. Analysis targets one selected game and loader at a time. Automatic target ranking and pack export remain [planned](ROADMAP.md).
 
 ## History and independence
 
