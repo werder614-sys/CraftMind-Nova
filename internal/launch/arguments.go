@@ -116,6 +116,9 @@ func validateJVM(args []string, libs map[string]bool) error {
 			if !moduleList.MatchString(a) {
 				return errors.New("unsupported JVM option in version metadata")
 			}
+			if strings.Contains(strings.ReplaceAll(a, "${version_name}", ""), "$") {
+				return errors.New("unsupported module placeholder")
+			}
 		}
 	}
 	if !cp {
@@ -124,7 +127,7 @@ func validateJVM(args []string, libs map[string]bool) error {
 	return nil
 }
 
-func validateGame(args []string) error {
+func validateGame(args []string, demo bool) error {
 	fields := map[string]string{
 		"--username": "auth_player_name", "--version": "version_name", "--gameDir": "game_directory",
 		"--assetsDir": "assets_root", "--assetIndex": "assets_index_name", "--uuid": "auth_uuid",
@@ -154,17 +157,20 @@ func validateGame(args []string) error {
 		}
 		return errors.New("unsupported game option in version metadata")
 	}
-	for _, key := range []string{"--username", "--gameDir", "--assetsDir", "--version", "--accessToken", "--demo"} {
+	for _, key := range []string{"--username", "--gameDir", "--assetsDir", "--version", "--accessToken"} {
 		if !seen[key] {
-			return errors.New("game profile does not support the required demo arguments")
+			return errors.New("missing required game argument")
 		}
+	}
+	if seen["--demo"] != demo || (!demo && !seen["--uuid"]) {
+		return errors.New("game arguments do not match the selected account mode")
 	}
 	return nil
 }
 
 func commandArgs(game install.Game, root, natives string, player auth.Identity, memoryMiB int, host install.Platform) ([]string, int, error) {
-	if !player.Demo {
-		return nil, 0, auth.ErrSignIn
+	if !player.Demo && (!auth.ValidToken(player.Access()) || !auth.ValidUUID(player.UUID) || !auth.ValidXUID(player.XUID)) {
+		return nil, 0, auth.ErrSession
 	}
 	libs := map[string]bool{}
 	var cp []string
@@ -187,11 +193,14 @@ func commandArgs(game install.Game, root, natives string, player auth.Identity, 
 		"library_directory": filepath.Join(root, "libraries"), "version_name": p.ID, "version_type": p.Type,
 		"game_directory": game.Directory, "assets_root": filepath.Join(root, "assets"), "assets_index_name": p.AssetIndex.ID,
 		"auth_player_name": player.Name, "auth_uuid": player.UUID, "user_properties": "{}", "user_type": "legacy",
-		// The demo client requires the option to be present. No credentials
-		// are generated, borrowed or persisted for this local session.
+		// Fill the access token only in the transient argv used to start
+		// Java. The prepared command and any response file remain public.
 		"auth_access_token": "", "clientid": "", "auth_xuid": "",
 	}
-	features := map[string]bool{"is_demo_user": true}
+	if !player.Demo {
+		values["user_type"], values["clientid"], values["auth_xuid"] = "msa", auth.ClientID, player.XUID
+	}
+	features := map[string]bool{"is_demo_user": player.Demo}
 	jvm, err := expand(p.Arguments.JVM, host, features)
 	if err != nil {
 		return nil, 0, err
@@ -211,13 +220,20 @@ func commandArgs(game install.Game, root, natives string, player auth.Identity, 
 	if err != nil {
 		return nil, 0, err
 	}
-	if err := validateGame(client); err != nil {
+	if err := validateGame(client, player.Demo); err != nil {
 		return nil, 0, err
 	}
 	if p.MainClass == "" || strings.HasPrefix(p.MainClass, "-") {
 		return nil, 0, errors.New("missing client main class")
 	}
-	args := slices.Concat([]string{fmt.Sprintf("-Xmx%dM", memoryMiB)}, jvm, []string{p.MainClass}, client, []string{"--disableMultiplayer", "--disableChat"})
+	if player.Demo {
+		client = append(client, "--disableMultiplayer", "--disableChat")
+	} else {
+		// HotSpot's native fatal-error dump includes the full command line.
+		// Keep Java crash reports and Nova logs, suppress that raw dump.
+		jvm = append(jvm, "-XX:ErrorFile="+os.DevNull)
+	}
+	args := slices.Concat([]string{fmt.Sprintf("-Xmx%dM", memoryMiB)}, jvm, []string{p.MainClass}, client)
 	args, err = substitute(args, values)
 	return args, len(cp), err
 }
