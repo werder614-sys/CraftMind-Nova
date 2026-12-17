@@ -24,10 +24,10 @@ func TestBoundSurface(t *testing.T) {
 	for i := range reflect.TypeOf(app).NumMethod() {
 		methods = append(methods, reflect.TypeOf(app).Method(i).Name)
 	}
-	if strings.Join(methods, ",") != "Cancel,CancelAccount,Catalog,Check,DiscoverJava,Initial,Install,Instances,Loaders,Play,RefreshAccount,RemoveAccount,SelectAccount,SignIn,SignOut,Stop" {
+	if strings.Join(methods, ",") != "Cancel,CancelAccount,Catalog,ChangeWishlist,Check,CreateProject,DiscoverJava,Initial,Install,InstallPack,Instances,Loaders,PackVersions,Play,RefreshAccount,RemoveAccount,Search,SelectAccount,SignIn,SignOut,Stop,Wishlist" {
 		t.Fatal("review the exported desktop API", methods)
 	}
-	for _, file := range []string{"index.html", "app.css", "app.js", "bridge.js", "store.js", "view.js", "components/accounts.js", "components/actions.js", "components/catalog.js", "components/java.js", "components/library.js", "components/progress.js"} {
+	for _, file := range []string{"index.html", "app.css", "app.js", "bridge.js", "store.js", "view.js", "components/browse.js", "components/accounts.js", "components/actions.js", "components/catalog.js", "components/java.js", "components/library.js", "components/progress.js"} {
 		data, err := fs.ReadFile(cfg.AssetServer.Assets, file)
 		if err != nil || len(data) == 0 || strings.Contains(string(data), "fetch(") || strings.Contains(string(data), "XMLHttpRequest") {
 			t.Fatal(file, err)

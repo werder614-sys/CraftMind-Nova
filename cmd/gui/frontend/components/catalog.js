@@ -47,6 +47,10 @@ export function setupCatalog(api, store) {
       const mc = $("mc").value;
       if (mc && !ids.includes(mc)) ids.unshift(mc);
       options($("mc"), ids, mc);
+      const filter = $("gameFilter");
+      const value = filter.value;
+      filter.replaceChildren(new Option("Все версии", ""), ...ids.map(id => new Option(id, id)));
+      filter.value = value;
       feedback("catalogMessage", "Каталог обновлён. Версий игры — " + ids.length + ".");
     } catch (e) {
       feedback("catalogMessage", message(e) + " Текущий список сохранён.", true);

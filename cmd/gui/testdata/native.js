@@ -11,9 +11,9 @@
 
   let result = "ok";
   try {
-    await until(() => byId("build").textContent === "v0.4.0" && !byId("start").disabled &&
-      document.querySelector('[aria-label="Играть · Smoke"]'), "initial state");
-    if (getComputedStyle(document.querySelector(".layout")).display !== "grid" ||
+    await until(() => !byId("start").disabled &&
+      document.querySelector('[aria-label="Выбрать · Smoke"]'), "initial state");
+    if (getComputedStyle(document.querySelector(".tiles")).display !== "grid" ||
         !document.querySelector('[aria-label="Проверить · Smoke"]') ||
         byId("ver").value !== "0.16.10" || !byId("root").value) throw new Error("resources or bindings");
     const api = window.go.main.App;
@@ -25,6 +25,7 @@
       byId("account").value = id;
       byId("account").dispatchEvent(new Event("change"));
     };
+    byId("identity").click();
     byId("signIn").click();
     await until(() => !byId("cancelAccount").hidden && !byId("cancelAccount").disabled &&
       byId("start").disabled && window.go.main.NativeProbe.BrowserWaiting(), "browser pending");
@@ -89,7 +90,7 @@
       if (!String(e).includes("путь")) throw e;
     }
     byId("nickname").value = "--bad";
-    document.querySelector('[aria-label="Играть · Smoke"]').click();
+    byId("play").click();
     if (!byId("playError").textContent.includes("16")) throw new Error("invalid nickname accepted");
 
     const events = [];
@@ -99,13 +100,20 @@
     byId("nickname").value = "NovaTest";
     byId("memory").value = "1024";
     for (const [label, action] of [["Проверить", "check"], ["Играть", "play"]]) {
-      const button = () => document.querySelector('[aria-label="' + label + ' · Smoke"]');
+      const button = () => action === "play" ? byId("play") : document.querySelector('[aria-label="' + label + ' · Smoke"]');
       await until(() => button() && !button().disabled, action + " enabled");
       button().click();
       await until(() => events.some(s => s.Action === action && s.Result === "error" && !s.PID) &&
         byId("journal").open && byId("diagnostic").textContent, action + " error");
     }
     await until(() => !byId("start").disabled, "ready after preparation error");
+    function openInstaller() {
+      byId("create").click();
+      if (!byId("createDialog").open) throw new Error("creation dialog");
+      byId("name").value = "Nova Test";
+      byId("name").dispatchEvent(new Event("input"));
+    }
+    openInstaller();
     byId("loader").value = "vanilla";
     byId("loader").dispatchEvent(new Event("change"));
     if (!byId("versionRow").hidden || !byId("modsRow").hidden) throw new Error("loader selection");
@@ -114,18 +122,34 @@
       !byId("cancel").hidden && byId("start").disabled, "download event");
     byId("cancel").click();
     await until(() => byId("status").dataset.state === "canceled" && !byId("start").disabled, "cancel");
+    openInstaller();
     byId("start").click();
     await until(() => byId("status").dataset.state === "installed" &&
-      document.querySelector('[aria-label="Играть · Nova Test"]') && !byId("start").disabled, "install");
+      document.querySelector('[aria-label="Выбрать · Nova Test"]') && !byId("start").disabled, "install");
     if (byId("percent").textContent !== "100%") throw new Error("final progress");
+    openInstaller();
     byId("start").click();
     await until(() => events.some(s => s.Result === "installed" && s.Overall.Cached === 1)
       && byId("cached").textContent === "1", "cache event");
     off();
+    await until(() => !byId("create").disabled, "ready after retry");
+    byId("create").click();
+    byId("emptyMode").click();
+    byId("name").value = "Draft";
+    byId("name").dispatchEvent(new Event("input"));
+    byId("start").click();
+    await until(() => byId("selection").textContent === "Draft" && byId("play").disabled, "draft created");
+    byId("navBrowse").click();
+    byId("wishTab").click();
+    await until(() => byId("wishCount").textContent === "0" && byId("target").textContent.includes("Draft")
+      && byId("filters").hidden && !byId("browse").hidden, "project wishlist");
+    byId("navLibrary").click();
+    document.querySelector('[aria-label="Выбрать · Smoke"]').click();
+    await until(() => byId("selection").textContent === "Smoke" && !byId("play").disabled
+      && document.querySelectorAll('.tile[data-active="true"]').length === 1, "single selection");
   } catch (error) {
     result = String(error);
   }
   await window.go.main.NativeProbe.Finish(result);
-  if (result === "ok") byId("quit").click();
-  else window.runtime.Quit();
+  window.runtime.Quit();
 })();

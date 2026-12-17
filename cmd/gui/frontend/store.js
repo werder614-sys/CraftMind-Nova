@@ -5,7 +5,9 @@ export function createStore() {
     ready: false, closing: false, sending: false, interrupting: false,
     accounts: null, accountSending: false, confirmRemoval: "", accountError: "",
     scanning: false, refreshing: false, catalogLoading: false, versionsLoading: false,
-    instances: [], libraryRoot: "", job: null
+    instances: [], libraryRoot: "", job: null, active: "", page: "library",
+    wishes: [], loadingWishes: false, savingWish: false, results: [], searching: false,
+    total: 0, offset: 0, kind: "mod", showWishes: false
   });
   const listeners = new Set();
   const queries = new Map();

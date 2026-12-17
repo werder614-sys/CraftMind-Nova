@@ -46,6 +46,7 @@ func TestMain(m *testing.M) {
 // first transfer waits for a real cancellation from the native window.
 type fixtureTransport struct {
 	downloads atomic.Int32
+	loopback  http.RoundTripper
 }
 
 func (f *fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -56,7 +57,12 @@ func (f *fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		"assetIndex":{"id":"17","url":"https://piston-meta.mojang.com/index","sha1":"%x","size":%d}}`,
 		sha1.Sum([]byte(payload)), sha1.Sum([]byte(index)), len(index))
 	var body string
+	if req.URL.Hostname() == "localhost" {
+		return f.loopback.RoundTrip(req)
+	}
 	switch req.URL.Path {
+	case "/v2/search":
+		body = `{"hits":[],"total_hits":0}`
 	case "/mc/game/version_manifest_v2.json":
 		body = fmt.Sprintf(`{"versions":[{"id":"1.21.1","type":"release","url":"https://piston-meta.mojang.com/profile","sha1":"%x"}]}`, sha1.Sum([]byte(profile)))
 	case "/v2/versions/loader/1.21.1":
@@ -109,12 +115,14 @@ func TestNativeWindow(t *testing.T) {
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}
-	t.Log("Native UI, simulated account lifecycle, Wails bindings, cancellation, installation, cache and clean window close verified")
+	t.Log("Native UI, simulated account lifecycle, Wails bindings, project selection, wishlist, cancellation, installation, cache and clean window close verified")
 }
 
 func runNativeFixture(dir string) error {
 	data := filepath.Join(dir, "NovaData")
-	transport := &fixtureTransport{}
+	transport := &fixtureTransport{loopback: http.DefaultTransport}
+	http.DefaultTransport = transport
+	defer func() { http.DefaultTransport = transport.loopback }()
 	install.Client = &http.Client{Transport: transport, Timeout: 15 * time.Second}
 	keyring.MockInit()
 	defer keyring.MockRestore()

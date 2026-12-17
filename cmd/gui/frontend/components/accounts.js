@@ -37,6 +37,10 @@ function render(state, previous) {
   const error = state.accountError || snapshot.Error;
   const text = Busy ? stages[Stage] || stages.starting : error || success[Action] || "";
   feedback("accountMessage", text, Boolean(error && !Busy));
+  $("activeUser").textContent = item?.Profile.Name || $("nickname").value || "Деморежим";
+  $("edition").dataset.state = Busy || state.job?.Overall?.Phase === "account" ? "" :
+    item?.SignedIn && item.License === "missing" ? "error" : item?.SignedIn && view.Verified ? "ready" : "";
+  $("edition").title = licenseText(item, view.Verified);
   if (snapshot === previous.accounts) return;
 
   const choices = [new Option("Деморежим", "")];
@@ -67,7 +71,7 @@ function render(state, previous) {
 
 export function setupAccounts(api, store) {
   store.subscribe((state, previous) => {
-    if (state.accounts !== previous.accounts || locked(state) !== locked(previous) ||
+    if (state.job?.Overall?.Phase !== previous.job?.Overall?.Phase || state.accounts !== previous.accounts || locked(state) !== locked(previous) ||
         state.confirmRemoval !== previous.confirmRemoval || state.accountError !== previous.accountError ||
         state.accountSending !== previous.accountSending) render(state, previous);
   });
@@ -85,6 +89,21 @@ export function setupAccounts(api, store) {
     }
   }
 
+  function menu(open) {
+    $("accountMenu").hidden = !open;
+    $("identity").setAttribute("aria-expanded", String(open));
+  }
+  $("identity").onclick = () => menu($("accountMenu").hidden);
+  $("nickname").oninput = () => $("activeUser").textContent = $("nickname").value || "Деморежим";
+  document.addEventListener("click", e => {
+    if (!e.target.closest(".profile") && !store.state.accounts?.Busy) menu(false);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !store.state.accounts?.Busy) menu(false);
+  });
+  store.subscribe((state, last) => {
+    if (state.accounts !== last.accounts && (state.accounts?.Busy || state.accounts?.Error)) menu(true);
+  });
   const active = () => store.state.accounts.View.Active;
   $("signIn").onclick = () => send(() => api.signIn(""));
   $("reauthorize").onclick = () => send(() => api.signIn(active()));

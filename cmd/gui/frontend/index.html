@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data: https://cdn.modrinth.com https://mediafilez.forgecdn.net https://media.forgecdn.net; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>CRAFTMIND nova · Minecraft: Java Edition</title>
@@ -13,30 +13,92 @@
 <body>
   <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
     <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14.5 2M19 16a8 8 0 0 1-14.5-2"/></symbol>
-    <symbol id="power-icon" viewBox="0 0 24 24"><path d="M12 3v9m-6-6a9 9 0 1 0 12 0"/></symbol>
     <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
     <symbol id="folder-icon" viewBox="0 0 24 24"><path d="M3 19V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18"/></symbol>
     <symbol id="play-icon" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+    <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m16 8-2 6-6 2 2-6z"/></symbol>
+    <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.7 2.6 2.4 1.3 2.6-.6 2 3.5-2 2v2.4l2 2-2 3.5-2.6-.6-2.4 1.3L14 22h-4l-.7-2.6-2.4-1.3-2.6.6-2-3.5 2-2v-2.4l-2-2 2-3.5 2.6.6 2.4-1.3Z"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3 12C-2 5 7 0 12 7c5-7 14-2 9 5Z"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7 5l9 5v4"/></symbol>
   </svg>
-  <header>
-    <div class="wrap bar">
-      <div class="brand">CRAFTMIND <em>nova</em></div>
-      <span class="build" id="build"></span>
-      <button class="text-button exit" id="quit"><svg><use href="#power-icon"/></svg>Завершить</button>
+  <header><nav class="wrap">
+    <button id="navLibrary" aria-current="page"><svg><use href="#grid"/></svg>Библиотека</button>
+    <button id="navBrowse"><svg><use href="#compass"/></svg>Обзор</button>
+    <button id="preferences" aria-label="Настройки" title="Настройки"><svg><use href="#gear"/></svg></button>
+  </nav></header>
+  <main id="app">
+    <section class="wrap" id="library">
+      <div class="section-title"><h1>Мои сборки <span id="count"></span></h1>
+        <button class="text-button" id="refresh"><svg><use href="#refresh-icon"/></svg>Обновить</button>
+      </div>
+      <div class="tiles">
+        <button id="create" class="tile"><span aria-hidden="true">+</span>Создать сборку</button>
+        <div id="instances"></div>
+      </div>
+      <p class="feedback" id="libraryMessage" role="status"></p>
+    </section>
+    <section class="wrap" id="browse" hidden>
+      <div class="section-title"><h1 id="browseTitle">Обзор</h1>
+        <div class="target"><span id="target"></span>
+          <button id="wishTab" class="quiet"><svg><use href="#heart"/></svg><span id="wishLabel">Желаемое</span> <b id="wishCount">0</b></button>
+        </div>
+      </div>
+      <div id="filters">
+        <div id="kinds" class="segmented">
+          <button data-kind="mod" aria-pressed="true">Моды</button><button data-kind="modpack">Модпаки</button>
+          <button data-kind="resourcepack">Ресурспаки</button><button data-kind="shader">Шейдеры</button>
+        </div>
+        <form id="searchForm">
+          <div class="search"><input id="query" type="search" placeholder="Поиск модов" aria-label="Поиск" maxlength="120"><button class="solid">Найти</button></div>
+          <div class="filters">
+            <select id="gameFilter" aria-label="Версия Minecraft"><option value="">Все версии</option><option>1.21.1</option></select>
+            <select id="loaderFilter" aria-label="Загрузчик"><option value="">Все загрузчики</option><option value="fabric">Fabric</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="quilt">Quilt</option></select>
+            <select id="category" aria-label="Категория"><option value="">Все категории</option></select>
+            <select id="source" aria-label="Источник"><option value="modrinth">Modrinth</option><option id="curseforge" value="curseforge" disabled>CurseForge · нет ключа</option></select>
+            <select id="sort" aria-label="Сортировка"><option value="relevance">По релевантности</option><option value="downloads">По загрузкам</option><option value="updated">По обновлению</option><option value="newest">Сначала новые</option></select>
+          </div>
+        </form>
+      </div>
+      <p id="searchMessage" class="feedback" role="status"></p>
+      <div id="results"></div>
+      <div id="pages" hidden><button id="prev" class="quiet">Назад</button><span id="pageNo"></span><button id="next" class="quiet">Далее</button></div>
+    </section>
+  </main>
+  <aside id="console">
+    <div class="wrap">
+      <div class="statusline"><button id="expand" aria-expanded="false"><svg><use href="#up"/></svg><span id="jobTitle">Состояние</span><span id="status" role="status">Ожидание</span></button>
+      <strong id="percent"></strong><button class="text-button danger" id="cancel" hidden>Отменить</button></div>
+      <progress id="progress" max="100" value="0" aria-label="Общая загрузка" hidden></progress>
+      <div id="panel" hidden>
+        <div id="detail"></div>
+        <div class="counts" id="counts"><span>Файлы <b id="files">0 / 0</b></span><span>Из кэша <b id="cached">0</b></span></div>
+          <p id="path" dir="ltr"></p>
+          <p id="diagnostic" class="error" role="alert"></p>
+          <details id="journal">
+            <summary>Журнал и игровая консоль</summary>
+            <pre id="log" tabindex="0">Здесь появятся сообщения лаунчера и игры.</pre>
+          </details>
+
+      </div>
     </div>
-  </header>
-  <main class="wrap" id="app">
-    <div class="intro">
-      <h1>Minecraft: Java Edition</h1>
-      <p>Выберите профиль Minecraft или запустите демоверсию с локальным ником.</p>
-    </div>
-    <section class="card accounts" aria-label="Аккаунты Minecraft">
-      <fieldset id="accountFields" disabled>
-        <div class="account-row">
+  </aside>
+  <footer>
+    <div class="wrap dock">
+      <div class="profile">
+        <button id="identity" aria-expanded="false" aria-controls="accountMenu">
           <div class="head" aria-hidden="true">
             <img id="avatar" alt="" width="44" height="44" hidden>
             <svg id="avatarDefault" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-7 8-7s8 2 8 7"/></svg>
           </div>
+
+          <span><strong id="activeUser">NovaPlayer</strong><small id="edition">Minecraft: Java Edition</small></span>
+          <svg><use href="#up"/></svg>
+        </button>
+        <section id="accountMenu" class="card" hidden>
+          <fieldset id="accountFields" disabled>
+        <div class="account-row">
           <div class="account-info">
             <select id="account" aria-label="Активный аккаунт"><option value="">Деморежим</option></select>
             <div class="hint" id="license" role="status">Локальный ник</div>
@@ -59,17 +121,34 @@
         <p id="accountMessage" class="feedback" aria-live="polite"></p>
         <button type="button" class="text-button danger" id="cancelAccount" hidden>Отменить</button>
       </div>
-    </section>
-    <div class="layout">
-      <form class="card settings" id="settings">
-        <fieldset id="fields" disabled>
-          <div class="section-title">
-            <h2>Установка сборки</h2>
-            <button type="button" class="text-button" id="catalog"><svg><use href="#refresh-icon"/></svg>Обновить каталог</button>
-          </div>
-          <p class="feedback" id="catalogMessage" role="status"></p>
-          <label for="name">Название сборки</label>
+
+          <div id="demoIdentity">
+                <label for="nickname">Офлайн-ник</label>
+                <input id="nickname" value="NovaPlayer" autocomplete="off" spellcheck="false" maxlength="16" required pattern="[A-Za-z0-9_]{3,16}" aria-describedby="nicknameHint">
+                <p class="hint" id="nicknameHint">3–16 символов · A–Z, 0–9, _</p>
+              </div>
+              <div id="onlineIdentity" hidden>
+                <label for="player">Профиль Minecraft</label>
+                <input id="player" readonly>
+                <p class="hint" id="skinModel"></p>
+              </div>
+
+        </section>
+      </div>
+      <div class="launchInfo"><strong id="selection">Выберите сборку</strong><small id="gameInfo"></small><p id="playError" class="error" role="alert"></p></div>
+      <button id="play" class="solid" disabled><svg><use href="#play-icon"/></svg>Играть</button>
+    </div>
+  </footer>
+  <dialog id="createDialog">
+    <div class="section-title"><h2 id="createHeading">Создать сборку</h2><button class="close" aria-label="Закрыть">×</button></div>
+    <div id="creationMode" class="segmented"><button id="gameMode" aria-pressed="true">Установить игру</button><button id="emptyMode">Пустой проект</button></div>
+    <form id="settings">
+      <fieldset id="fields" disabled>
+        <label for="name">Название сборки</label>
           <input id="name" required maxlength="80" spellcheck="false" autocomplete="off" value="Nova Test">
+
+        <p id="draftHint" class="hint" hidden>Проект без файлов игры. Добавляйте идеи в желаемое и выберите версию позже.</p>
+        <div id="gameSetup">
           <div class="pair">
             <div>
               <label for="mc">Версия Minecraft</label>
@@ -95,37 +174,26 @@
             <input id="mods" type="checkbox" checked>
             <span>Fabric API и Sodium <small>Загрузить с Modrinth</small></span>
           </label>
-          <label for="root">Папка данных</label>
+
+          <button type="button" class="text-button" id="catalog"><svg><use href="#refresh-icon"/></svg>Обновить каталог</button>
+          <p class="feedback" id="catalogMessage" role="status"></p>
+        </div>
+        <button type="submit" class="primary" id="start" disabled><span id="action">Установить сборку</span></button>
+      </fieldset>
+      <p id="error" class="error" role="alert"></p>
+    </form>
+  </dialog>
+  <dialog id="preferencesDialog">
+    <div class="section-title"><h2>Настройки</h2><button class="close" aria-label="Закрыть">×</button></div>
+    <fieldset id="playFields">
+      <label for="root">Папка данных</label>
           <input id="root" required maxlength="4096" autocomplete="off" spellcheck="false" placeholder="Полный путь к папке">
           <p class="hint">Общие файлы и отдельная папка для каждой сборки.</p>
-          <button type="submit" class="primary" id="start" disabled><svg><use href="#download-icon"/></svg><span id="action">Установить сборку</span></button>
-        </fieldset>
-        <p id="error" class="error" role="alert"></p>
-      </form>
-      <div class="side">
-        <section class="card library">
-          <div class="section-title">
-            <h2>Мои сборки</h2>
-            <button class="text-button" id="refresh"><svg><use href="#refresh-icon"/></svg>Обновить</button>
-          </div>
-          <fieldset id="playFields" disabled>
-            <div class="pair">
-              <div id="demoIdentity">
-                <label for="nickname">Офлайн-ник</label>
-                <input id="nickname" value="NovaPlayer" autocomplete="off" spellcheck="false" maxlength="16" required pattern="[A-Za-z0-9_]{3,16}" aria-describedby="nicknameHint">
-                <p class="hint" id="nicknameHint">3–16 символов · A–Z, 0–9, _</p>
-              </div>
-              <div id="onlineIdentity" hidden>
-                <label for="player">Профиль Minecraft</label>
-                <input id="player" readonly>
-                <p class="hint" id="skinModel"></p>
-              </div>
-              <div>
-                <label for="memory">Память, МиБ</label>
+
+      <label for="memory">Память, МиБ</label>
                 <input id="memory" type="number" min="1024" required aria-describedby="memoryHint">
                 <p class="hint" id="memoryHint"></p>
-              </div>
-            </div>
+
             <details class="java">
               <summary id="javaSummary">Java · Автоматически</summary>
               <label for="javaPath">Путь к Java</label>
@@ -135,33 +203,17 @@
               <select id="javaList" hidden aria-label="Установленные версии Java"></select>
               <p id="javaMessage" class="feedback" role="status"></p>
             </details>
-          </fieldset>
-          <div id="instances" aria-live="polite">Ищем сборки…</div>
-          <p id="playError" class="error" role="alert"></p>
-        </section>
-        <section class="card progress-card">
-          <div class="section-title">
-            <h2 id="jobTitle">Состояние</h2>
-            <button class="text-button danger" id="cancel" hidden>Отменить</button>
-          </div>
-          <div class="summary">
-            <div>
-              <div id="status" role="status">Ожидание</div>
-              <div class="hint" id="detail">Установите сборку или выберите готовую.</div>
-            </div>
-            <strong id="percent">0%</strong>
-          </div>
-          <progress id="progress" max="100" value="0" aria-label="Общая загрузка"></progress>
-          <div class="counts" id="counts"><span>Файлы <b id="files">0 / 0</b></span><span>Из кэша <b id="cached">0</b></span></div>
-          <p id="path" dir="ltr"></p>
-          <p id="diagnostic" class="error" role="alert"></p>
-          <details id="journal">
-            <summary>Журнал и игровая консоль</summary>
-            <pre id="log" tabindex="0">Здесь появятся сообщения лаунчера и игры.</pre>
-          </details>
-        </section>
-      </div>
-    </div>
-  </main>
+
+    </fieldset>
+    <button id="saveSettings" class="primary">Готово</button>
+  </dialog>
+  <dialog id="packDialog">
+    <div class="section-title"><h2 id="packTitle">Установить модпак</h2><button class="close" aria-label="Закрыть">×</button></div>
+    <label for="packName">Название в библиотеке</label><input id="packName" maxlength="80">
+    <label for="release">Версия модпака</label><select id="release"></select>
+    <p class="hint">Будут загружены игра, загрузчик, обязательные моды и настройки. Устанавливайте только доверенные сборки.</p>
+    <p id="packMessage" class="feedback" role="status"></p>
+    <button id="installPack" class="primary" disabled>Установить модпак</button>
+  </dialog>
 </body>
 </html>

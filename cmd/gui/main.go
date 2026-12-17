@@ -58,6 +58,14 @@ func run() error {
 		manager, storageErr = accounts.Open(dir, vault.System(), microsoft.Client{Open: browser.OpenURL, Returned: app.returnFromBrowser})
 	}
 	app.service = launcher.NewWithAccounts(root, manager, storageErr)
+	// Keep the optional provider credential out of child processes.
+	const key = "CRAFTMIND_CURSEFORGE_API_KEY"
+	if value := os.Getenv(key); value != "" {
+		if err := os.Unsetenv(key); err != nil {
+			return err
+		}
+		app.service.ConfigureCurseForge(value)
+	}
 	err = wails.Run(desktop(app))
 	app.close()
 	app.service.Wait()

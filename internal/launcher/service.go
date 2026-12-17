@@ -28,13 +28,14 @@ type Status struct {
 }
 
 type Service struct {
-	ctx         context.Context
-	closeWindow context.CancelFunc
-	root        string
-	updates     chan struct{}
-	jobs        sync.WaitGroup
-	run         func(context.Context, install.Request, func(install.Progress)) error
-	game        func(context.Context, launch.Request, bool) error
+	ctx           context.Context
+	closeWindow   context.CancelFunc
+	root          string
+	curseForgeKey string
+	updates       chan struct{}
+	jobs          sync.WaitGroup
+	run           func(context.Context, install.Request, func(install.Progress)) error
+	game          func(context.Context, launch.Request, bool) error
 
 	mu                 sync.Mutex
 	state              Status

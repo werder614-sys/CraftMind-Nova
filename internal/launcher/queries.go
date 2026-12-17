@@ -33,6 +33,7 @@ func DataFolder() (string, error) {
 type Settings struct {
 	Root, Version, Microsoft string
 	Memory                   launch.Memory
+	CurseForge               bool
 }
 
 type JavaOptions struct {
@@ -41,7 +42,7 @@ type JavaOptions struct {
 }
 
 func (a *Service) Settings() Settings {
-	return Settings{Root: a.root, Version: install.Version, Memory: launch.Budget(), Microsoft: "enabled"}
+	return Settings{Root: a.root, Version: install.Version, Memory: launch.Budget(), Microsoft: "enabled", CurseForge: a.curseForgeKey != ""}
 }
 
 // Wails runs bindings asynchronously. Give each read its own deadline and

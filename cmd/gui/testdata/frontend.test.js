@@ -114,3 +114,12 @@ test("desktop account bindings expose local IDs only", () => {
   assert.deepEqual(calls, [["nova:accounts"], ["SignIn", ""], ["SelectAccount", "a"], ["RefreshAccount", "a"],
     ["SignOut", "a"], ["SignIn", "a"], ["CancelAccount", 5], ["RemoveAccount", "a"]]);
 });
+
+import {includesItem} from "../frontend/components/browse.js";
+
+test("wishlist identity includes the provider and ignores mutable titles", () => {
+  const item = {Source: "modrinth", ID: "123", Title: "Title"};
+  assert.ok(includesItem([item], {...item, Title: "Updated"}));
+  assert.equal(includesItem([item], {...item, Source: "curseforge"}), false);
+  assert.equal(includesItem([item], {...item, ID: "456"}), false);
+});
