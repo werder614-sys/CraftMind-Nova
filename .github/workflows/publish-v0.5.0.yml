@@ -1,0 +1,96 @@
+name: Publish CRAFTMIND nova v0.5.0
+
+on:
+  push:
+    branches: [publish/v0.5.0]
+    paths: [.github/workflows/publish-v0.5.0.yml]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.repository == 'werder614-sys/CraftMind-Nova' && github.event.before == '705f127c7720b3de566a74640bf03468ea560887'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_REPO: werder614-sys/CraftMind-Nova
+      RELEASE_SHA: 705f127c7720b3de566a74640bf03468ea560887
+      BUILD_RUN: '49991053941'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          persist-credentials: false
+
+      - name: Validate the release branch and all six files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/feature/library-discover" --jq .object.sha)" = "$RELEASE_SHA"
+          test "$(gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" --jq '.head_sha + ":" + .conclusion + ":" + .head_branch')" = "$RELEASE_SHA:success:feature/library-discover"
+          mkdir -p "$RUNNER_TEMP/assets"
+          for os in windows linux; do
+            gh run download "$BUILD_RUN" --name "CRAFTMIND-nova-$os-x64" --dir "$RUNNER_TEMP/$os"
+            (cd "$RUNNER_TEMP/$os" && sha256sum --check SHA256SUMS.txt)
+          done
+          cp "$RUNNER_TEMP/windows"/{CraftMind-Nova.exe,craftmind-cli.exe} "$RUNNER_TEMP/assets/"
+          cp "$RUNNER_TEMP/linux"/{CraftMind-Nova-linux-x64,craftmind-cli-linux-x64} "$RUNNER_TEMP/assets/"
+          git archive --format=zip --prefix=CraftMind-Nova-v0.5.0/ --output="$RUNNER_TEMP/assets/CraftMind-Nova-v0.5.0-source.zip" "$RELEASE_SHA"
+          cd "$RUNNER_TEMP/assets"
+          unzip -tq CraftMind-Nova-v0.5.0-source.zip
+          cat > "$RUNNER_TEMP/expected" <<'HASHES'
+          a0d7fe7b43ebbb59af85d2505581a614e2f504a87409b465091d9d3fe5e82a6f  CraftMind-Nova.exe
+          6b9ce11dfb79e6c294c689bfcde6d533c44157ec9179ae5179b947992eabddeb  craftmind-cli.exe
+          5a539d1d51ab6d7eb0e7ccc67bbc49ebd31d6cfc999422a7d0d7437e8812459b  CraftMind-Nova-linux-x64
+          f4dcee7ba66c9942432d446f2acf1cee6cba4340c646c0606568945525c4f53b  craftmind-cli-linux-x64
+          b1cecda9cffb281ede9a772770588e5024c97199b00f112a125befe28a529619  CraftMind-Nova-v0.5.0-source.zip
+          77b4dd84e67efdfc82134c741231ba8e19ff9da689b0ab1186800f0e1de5c95a  SHA256SUMS.txt
+          HASHES
+          head -n 5 "$RUNNER_TEMP/expected" > SHA256SUMS.txt
+          sha256sum --check "$RUNNER_TEMP/expected"
+
+      - name: Verify the draft attachments before making the tag and release public
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          ## Library and Discover
+
+          Choose an instance once, then switch between Library and Discover. Use the account menu and Play button in the bottom bar. Expand the status bar for the journal and game console.
+
+          - Create an empty project or install a Minecraft version and loader.
+          - Search, filter and sort Modrinth mods, packs, resource packs and shaders. Save a separate wishlist for each instance without installing anything.
+          - Install compatible Modrinth client packs as new instances. Only use trusted packs. Mods run third-party code.
+
+          ## Downloads
+
+          - Windows x64 requires Microsoft Edge WebView2 Runtime. Download the unsigned portable CraftMind-Nova.exe.
+          - Linux x64 requires GTK 3 and WebKitGTK 4.1. Make CraftMind-Nova-linux-x64 executable. Sign-in requires an unlocked Secret Service keyring.
+          - CLI tools are optional. SHA256SUMS.txt covers both apps, both CLI tools and the attached source archive. Game files and test instances are excluded.
+
+          ## Verification and limits
+
+          Both x64 builds passed [GitHub Actions](https://github.com/werder614-sys/CraftMind-Nova/actions/runs/49991053941). The Linux Wails test installed FPS Modpack 2.6 from Modrinth, reached the official Minecraft 1.21.1 demo menu on Fabric Loader 0.16.7 and verified wishlist isolation and persistence. Some in-game update checks failed. Live Microsoft sign-in, licensed multiplayer and Windows gameplay remain unverified.
+
+          CurseForge is disabled without an API key. Archive support is limited to accepted client paths and required files on the Modrinth CDN. No automatic dependency solver or full pack builder.
+
+          [Русская инструкция](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.5.0/README.ru.md) · [Integration checks](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.5.0/docs/DISCOVERY.md) · [PR #6](https://github.com/werder614-sys/CraftMind-Nova/pull/6)
+          NOTES
+          cd "$RUNNER_TEMP/assets"
+          files=(CraftMind-Nova.exe craftmind-cli.exe CraftMind-Nova-linux-x64 craftmind-cli-linux-x64 CraftMind-Nova-v0.5.0-source.zip SHA256SUMS.txt)
+          test -z "$(gh api "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == "v0.5.0") | .id')"
+          test -z "$(gh api "repos/$GH_REPO/git/matching-refs/tags/v0.5.0" --jq '.[] | select(.ref == "refs/tags/v0.5.0") | .ref')"
+          gh release create v0.5.0 --target "$RELEASE_SHA" --draft --title 'CRAFTMIND nova v0.5.0 · Library and Discover' --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}"
+          draft_id=$(gh api "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == "v0.5.0" and .draft) | .id')
+          test -n "$draft_id"
+          test "$(gh api "repos/$GH_REPO/releases/$draft_id" --jq .target_commitish)" = "$RELEASE_SHA"
+          gh api "repos/$GH_REPO/releases/$draft_id/assets" --jq '.[] | (.digest | sub("^sha256:"; "")) + "  " + .name' | LC_ALL=C sort > "$RUNNER_TEMP/actual"
+          LC_ALL=C sort "$RUNNER_TEMP/expected" | diff -u - "$RUNNER_TEMP/actual"
+          gh release edit v0.5.0 --draft=false --latest
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.5.0" --jq .object.sha)" = "$RELEASE_SHA"
+          gh release view v0.5.0 --json url,isDraft,assets --jq '{url,isDraft,files:[.assets[].name]}'
