@@ -74,3 +74,18 @@ func (s *Service) Analyze(root, name string, t collection.Target) (Analysis, err
 	s.mu.Unlock()
 	return a, nil
 }
+
+func (s *Service) Candidates(plan, id, text string) ([]collection.Candidate, error) {
+	ctx, done, e := s.analysisContext()
+	if e != nil {
+		return nil, e
+	}
+	defer done()
+	s.mu.Lock()
+	p := s.plan
+	s.mu.Unlock()
+	if p.ID == "" || p.ID != plan {
+		return nil, content.ErrInvalid
+	}
+	return collection.Candidates(ctx, content.Modrinth{}, p.Result.Target, p.items, id, text)
+}

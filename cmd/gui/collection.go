@@ -13,3 +13,7 @@ func (a *App) Analyze(root, name string, t collection.Target) (launcher.Analysis
 	return a.service.Analyze(root, name, t)
 }
 func (a *App) CancelAnalysis() { a.service.CancelAnalysis() }
+
+func (a *App) Candidates(plan, id, text string) ([]collection.Candidate, error) {
+	return a.service.Candidates(plan, id, text)
+}

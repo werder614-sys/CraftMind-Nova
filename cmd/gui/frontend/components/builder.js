@@ -94,6 +94,46 @@ export function setupBuilder(api, store, actions) {
     } catch (e) { pending(false); status(message(e),true); }
   }
 
+  function alternatives(analysis, row, item) {
+    const pane = el("details");
+    const field = el("input");
+    field.placeholder = "Название или функция (необязательно)";
+    field.maxLength = 100;
+    const find = el("button","quiet","Найти аналоги");
+    const line = el("div","search");
+    line.append(field,find);
+    const list = el("div");
+    pane.append(el("summary","","Подобрать альтернативу"),line,
+      el("small","","Совпадение по названию или категории не доказывает функциональную эквивалентность."),list);
+    find.onclick = async () => {
+      pending(true,true);
+      results.inert = false;
+      for (const control of results.querySelectorAll("button,select,input")) control.disabled = true;
+      list.replaceChildren(el("p","","Проверяем кандидатов и их зависимости…"));
+      try {
+        const options = await api.candidates(analysis.ID,item.ID,field.value);
+        list.replaceChildren();
+        if (!options.length) list.append(el("p","","Нет подтверждённых версий. Измените запрос или цель."));
+        for (const o of options) {
+          const entry = el("div","decisions");
+          const choose = el("button","quiet","Выбрать");
+          const confirm = el("button","solid","Подтвердить замену");
+          confirm.hidden = true;
+          choose.onclick = () => { confirm.hidden = !confirm.hidden; };
+          confirm.onclick = () => decide(item,{Replacement:o.ID,Pin:"",Defer:false});
+          entry.append(cover(o.Icon,o.Title),el("strong","",o.Title+" · "+o.Version),
+            el("small","",o.Basis+" · Блокировок в сборке: "+o.Blocks+" · Предупреждений: "+o.Warnings),choose,confirm);
+          list.append(entry);
+        }
+      } catch (e) { list.replaceChildren(el("p","block",message(e))); }
+      finally {
+        pending(false);
+        for (const control of results.querySelectorAll("button,select,input")) control.disabled = false;
+      }
+    };
+    row.append(pane);
+  }
+
   function render(analysis) {
     const r = analysis.Result;
     status("В плане: " + r.Files + " · Блокирующих проблем: " + r.Blocks + " · Предупреждений: " + r.Warnings +
@@ -139,6 +179,8 @@ export function setupBuilder(api, store, actions) {
       action("exclude",n.Excluded ? "Вернуть" : "Исключить",{Exclude:!n.Excluded,Defer:false});
       if (!n.Excluded) action("defer",decision.Defer ? "Возобновить" : "Отложить",{Defer:!decision.Defer});
       row.append(controls);
+      if (decision.Replacement) action("original","Вернуть исходный мод",{Replacement:"",Pin:""});
+      if (!n.Excluded && !n.Unused) alternatives(analysis,row,item);
       if (!n.Excluded && (["addon","integration"].includes(item.Role) || decision.Parents?.length)) {
         const links = el("details");
         links.append(el("summary","","Указать необходимые кор-моды"));

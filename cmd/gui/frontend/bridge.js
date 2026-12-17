@@ -22,6 +22,7 @@ export function desktop(host = window) {
     target: (root,name) => app.Target(root,name),
     analyze: (root,name,t) => app.Analyze(root,name,t),
     cancelAnalysis: () => app.CancelAnalysis(),
+    candidates: (plan,id,text) => app.Candidates(plan,id,text),
     search: query => app.Search(query),
     releases: (id, mc, loader) => app.PackVersions(id, mc, loader),
     installPack: request => app.InstallPack(request),
