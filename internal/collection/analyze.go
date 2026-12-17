@@ -14,6 +14,7 @@ import (
 )
 
 type Catalog interface {
+	Available(context.Context, content.File) error
 	Project(context.Context, string, string) (content.Project, error)
 	VersionProject(context.Context, string) (string, error)
 }
@@ -80,6 +81,18 @@ func Analyze(ctx context.Context, cat Catalog, t Target, items []content.Item) (
 		}
 		next := g.constraints()
 		if maps.Equal(next, pins) {
+			for _, n := range g.nodes {
+				if n.Selected.ID == "" {
+					continue
+				}
+				if err := cat.Available(ctx, n.File); err != nil {
+					if errors.Is(err, content.ErrMissing) {
+						n.block("missing", "Файл версии удалён с CDN.")
+					} else {
+						n.block("error", "Не удалось подтвердить доступность или размер JAR. Повторите анализ.")
+					}
+				}
+			}
 			return g.finish(t), ctx.Err()
 		}
 		pins = next
@@ -316,7 +329,7 @@ func (g *graph) inspect(n *Node) {
 		return
 	}
 	if n.Unused {
-		n.issue("info", "unused", "Неиспользуемая библиотека не войдёт в сборку.", "", "")
+		n.issue("info", "unused", "В сборку не войдёт.", "", "")
 		return
 	}
 	if n.Selected.ID == "" {
@@ -335,7 +348,7 @@ func (g *graph) inspect(n *Node) {
 					parents[e.ID] = true
 				}
 				if dep.Auto {
-					n.issue("info", "required", "Требуется зависимость. Она добавлена в план.", e.ID, "")
+					n.issue("info", "required", "Добавлена в план.", e.ID, "")
 				}
 			}
 		case "incompatible":
@@ -360,7 +373,7 @@ func (g *graph) inspect(n *Node) {
 		n.issue("block", "parent", "Для связки нужны как минимум два кор-мода.", "", "Добавьте кор-моды и отметьте связи или исправьте категорию.")
 	}
 	if n.Role == "addon" && len(parents) == 0 {
-		n.issue("warning", "parent", "Родительский кор-мод не установлен по данным связей.", "", "Укажите родительский мод или проверьте категорию.")
+		n.issue("warning", "parent", "Связь с родительским кор-модом не подтверждена.", "", "Укажите родительский мод или проверьте категорию.")
 	}
 }
 func (g *graph) cycles() {
@@ -405,7 +418,7 @@ func (g *graph) finish(t Target) Report {
 	}
 	for _, n := range r.Nodes {
 		if n.active() && !n.failed() {
-			n.issue("info", "ok", "Совместим по объявленным данным.", "", "")
+			n.issue("info", "ok", "По объявленным данным.", "", "")
 		}
 		for _, i := range n.Issues {
 			if i.Level == "block" {

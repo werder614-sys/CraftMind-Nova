@@ -3,7 +3,7 @@ import {message} from "../bridge.js";
 import {roles} from "./baskets.js";
 
 const verdict = {
-  ok:"Совместим", required:"Требуются зависимости", dependency:"Отсутствует зависимость",
+  ok:"Совместим по метаданным", required:"Требуются зависимости", dependency:"Отсутствует зависимость",
   optional:"Опционально", unused:"Неиспользуемая библиотека", game:"Нет версии для Minecraft",
   loader:"Несовместимый загрузчик", unknown:"Недостаточно данных", error:"Ошибка получения данных",
   conflict:"Конфликт", parent:"Отсутствует кор-мод", missing:"Проект не найден", cycle:"Цикл",
@@ -197,7 +197,7 @@ export function setupBuilder(api, store, actions) {
       const required = (n.Edges || []).filter(e=>e.dependency_type==="required");
       if (required.length) row.append(el("p","","Требует · " + required.map(e=>title(e.project_id)+(e.version_id?" @ "+e.version_id:"")).join(", ")));
       for (const issue of n.Issues || []) {
-        const p = el("p",issue.Level,[verdict[issue.Code],issue.Related && title(issue.Related),issue.Reason,issue.Suggest].filter(Boolean).join(" · "));
+        const p = el("p",issue.Level,[verdict[issue.Code],issue.Related && title(issue.Related),issue.Code==="ok" ? "" : issue.Reason,issue.Suggest].filter(Boolean).join(" · "));
         p.dataset.code = issue.Code;
         row.append(p);
       }

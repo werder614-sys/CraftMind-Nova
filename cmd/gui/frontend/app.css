@@ -221,3 +221,5 @@ pre { margin-top: 12px; line-height: 1.6; font-size: 12px; color: #cadbe9; white
 #review { margin: 14px 0; }
 #plan { background: var(--field); padding: 18px; border-radius: 12px; }
 #plan label { display: block; margin-top: 16px; }
+.wish { user-select: none; -webkit-user-select: none; touch-action: none; }
+.wish.moving { opacity: .58; cursor: grabbing; }

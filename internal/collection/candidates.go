@@ -28,6 +28,16 @@ type Candidate struct {
 type cacheEntry struct {
 	Catalog
 	entries map[string]lookup
+	files   map[string]error
+}
+
+func (c *cacheEntry) Available(ctx context.Context, f content.File) error {
+	if err, ok := c.files[f.URL]; ok {
+		return err
+	}
+	err := c.Catalog.Available(ctx, f)
+	c.files[f.URL] = err
+	return err
 }
 
 func (c *cacheEntry) Project(ctx context.Context, id, mc string) (content.Project, error) {
@@ -46,12 +56,12 @@ func Candidates(ctx context.Context, cat SearchCatalog, t Target, items []conten
 	if index < 0 {
 		return nil, content.ErrInvalid
 	}
-	cached := &cacheEntry{cat, map[string]lookup{}}
+	cached := &cacheEntry{cat, map[string]lookup{}, map[string]error{}}
 	q := content.Query{Text: strings.TrimSpace(text), Kind: "mod", MC: t.MC, Loader: t.Loader, Sort: "relevance", Source: "modrinth"}
 	basis := "по вашему запросу"
 	if q.Text == "" {
 		q.Text = suggestions[id]
-		basis = "по таблице соответствий"
+		basis = "по подсказке из таблицы"
 		if q.Text == "" {
 			p, e := cached.Project(ctx, id, t.MC)
 			q.Text = suggestions[p.Slug]
@@ -91,7 +101,7 @@ func Candidates(ctx context.Context, cat SearchCatalog, t Target, items []conten
 			return nil, err
 		}
 		for _, n := range r.Nodes {
-			if n.Original == id && n.Selected.ID != "" && n.ID == i.ID {
+			if n.Original == id && n.Selected.ID != "" && n.ID == i.ID && cached.files[n.File.URL] == nil {
 				out = append(out, Candidate{i.ID, n.Title, n.Icon, n.Selected.Number, basis, r.Blocks, r.Warnings})
 			}
 		}

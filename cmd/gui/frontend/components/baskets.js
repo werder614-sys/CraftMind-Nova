@@ -16,7 +16,6 @@ export function baskets(items, disabled, save, remove) {
   board.replaceChildren();
   board.hidden = !items.some(i => i.Kind === "mod");
   if (board.hidden) return;
-  let moving;
   const clear = () => board.querySelectorAll(".over").forEach(n => n.classList.remove("over"));
   function move(item, role) {
     if (!disabled && (item.Role || "") !== role) save({...item, Role: role});
@@ -28,30 +27,36 @@ export function baskets(items, disabled, save, remove) {
     label.append(el("b","",list.length));
     const cards = el("div","wish-list");
     box.append(label,cards);
-    box.ondragover = e => {
-      if (!moving) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "move";
-      clear();
-      box.classList.add("over");
-    };
-    box.ondragleave = e => { if (!box.contains(e.relatedTarget)) box.classList.remove("over"); };
-    box.ondrop = e => {
-      e.preventDefault();
-      clear();
-      if (moving) move(moving,role);
-      moving = null;
-    };
     for (const item of list) {
       const row = el("article","wish");
       row.dataset.id = item.ID;
-      row.draggable = !disabled;
-      row.ondragstart = e => {
-        moving = item;
-        e.dataTransfer.setData("text/plain",item.ID);
-        e.dataTransfer.effectAllowed = "move";
+      // Pointer capture keeps moves inside the WebView, independent of OS
+      // file drag support (disabled in production on both platforms).
+      let start;
+      const target = e => document.elementFromPoint(e.clientX,e.clientY)?.closest(".bin");
+      row.onpointerdown = e => {
+        if (disabled || e.button !== 0 || !e.isPrimary || e.target.closest("select,button")) return;
+        e.preventDefault();
+        row.setPointerCapture(e.pointerId);
+        start = [e.clientX,e.clientY];
       };
-      row.ondragend = () => { moving = null; clear(); };
+      row.onpointermove = e => {
+        if (!start || Math.hypot(e.clientX-start[0], e.clientY-start[1]) < 5) return;
+        row.classList.add("moving");
+        clear();
+        target(e)?.classList.add("over");
+      };
+      row.onpointerup = e => {
+        const bin = target(e);
+        if (start && bin && row.classList.contains("moving")) move(item,bin.dataset.role);
+        end();
+      };
+      function end() {
+        start = null;
+        row.classList.remove("moving");
+        clear();
+      }
+      row.onpointercancel = row.onlostpointercapture = end;
       const selection = el("select");
       selection.setAttribute("aria-label","Категория · " + item.Title);
       for (const [id,title] of Object.entries(roles)) selection.add(new Option(title,id));

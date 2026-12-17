@@ -10,6 +10,20 @@ import (
 
 type catalog map[string][]content.Version
 
+func (c catalog) Available(ctx context.Context, f content.File) error {
+	if f.Filename == "gone.jar" {
+		return content.ErrMissing
+	}
+	return ctx.Err()
+}
+
+func TestUnavailableArtifact(t *testing.T) {
+	r := run(t, catalog{"gone": {v("gone", "1")}}, mod("gone", "core"))
+	if r.Blocks != 1 || !has(r.Nodes[0], "missing") {
+		t.Fatal(r)
+	}
+}
+
 func (c catalog) Project(ctx context.Context, id, mc string) (content.Project, error) {
 	if id == "broken" {
 		return content.Project{}, errors.New("network")
@@ -111,5 +125,46 @@ func TestDistinctFailures(t *testing.T) {
 		if !has(run(t, c, mod(id, "core")).Nodes[0], code) {
 			t.Fatal(id)
 		}
+	}
+}
+
+func TestParentChoicesSurviveReanalysis(t *testing.T) {
+	a, b, link := mod("a", "core"), mod("b", "core"), mod("link", "integration")
+	link.Choice = &content.Decision{Parents: []string{"a", "b"}}
+	cat := catalog{"a": {v("a", "1")}, "b": {v("b", "2")}, "link": {v("link", "3")}}
+	if run(t, cat, a, b, link).Blocks != 0 {
+		t.Fatal("valid integration")
+	}
+	b.Choice = &content.Decision{Exclude: true}
+	if r := run(t, cat, a, b, link); r.Blocks == 0 || !has(r.Nodes[2], "parent") {
+		t.Fatal("missing parent accepted")
+	}
+}
+
+func TestExplicitPinAndOptionalRemoval(t *testing.T) {
+	a, b := mod("a", "core"), mod("b", "optional")
+	cat := catalog{"a": {v("a", "1", edge("b", "incompatible", "bad"))}, "b": {v("b", "bad", edge("lib", "required", "")), v("b", "good")}, "lib": {v("lib", "1")}}
+	if r := run(t, cat, a, b); r.Blocks == 0 || r.Files != 3 {
+		t.Fatal(r)
+	}
+	b.Choice = &content.Decision{Pin: "good"}
+	if r := run(t, cat, a, b); r.Blocks != 0 || r.Files != 2 {
+		t.Fatal(r)
+	}
+	b.Choice = &content.Decision{Defer: true}
+	if r := run(t, cat, a, b); !has(r.Nodes[1], "deferred") {
+		t.Fatal(r)
+	}
+	b.Choice = &content.Decision{Exclude: true}
+	if r := run(t, cat, a, b); r.Files != 1 || r.Blocks != 0 {
+		t.Fatal(r)
+	}
+}
+
+func TestOscillationIsBounded(t *testing.T) {
+	a := mod("a", "core")
+	cat := catalog{"a": {v("a", "1", edge("a", "required", "2")), v("a", "2", edge("a", "required", "1"))}}
+	if _, err := Analyze(t.Context(), cat, Target{"1.21.1", "fabric", "1"}, []content.Item{a}); err == nil {
+		t.Fatal("oscillation accepted")
 	}
 }

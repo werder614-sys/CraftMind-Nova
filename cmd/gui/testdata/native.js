@@ -143,6 +143,24 @@
     byId("wishTab").click();
     await until(() => byId("wishCount").textContent === "0" && byId("target").textContent.includes("Draft")
       && byId("filters").hidden && !byId("browse").hidden, "project wishlist");
+    byId("wishTab").click();
+    await until(() => document.querySelector(".result .quiet:enabled"), "catalog");
+    document.querySelector(".result .quiet").click();
+    await until(() => byId("wishCount").textContent === "1", "added");
+    byId("wishTab").click();
+    await until(() => document.querySelector(".wish select:enabled"), "unassigned");
+    byId("analyze").click();
+    if (byId("builder").open) throw new Error("unassigned accepted");
+    const role = document.querySelector(".wish select");
+    role.value = "core";
+    role.dispatchEvent(new Event("change"));
+    await until(() => document.querySelector('[data-role="core"] .wish select:enabled'), "classification");
+    byId("analyze").click();
+    await until(() => !byId("resolve").disabled && byId("buildVersion").value, "target");
+    byId("resolve").click();
+    await until(() => document.querySelector('[data-code="game"]') && !byId("resolve").disabled, "game verdict");
+    if (byId("review")) throw new Error("unresolved plan");
+    document.querySelector("#builder .close").click();
     byId("navLibrary").click();
     document.querySelector('[aria-label="Выбрать · Smoke"]').click();
     await until(() => byId("selection").textContent === "Smoke" && !byId("play").disabled

@@ -5,12 +5,39 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 )
 
 var ErrMissing = errors.New("Проект или версия не найдены на Modrinth.")
+
+// Probe only headers. Never fetch a mod body during analysis.
+func (Modrinth) Available(ctx context.Context, f File) error {
+	if !strings.HasPrefix(f.URL, "https://cdn.modrinth.com/data/") {
+		return ErrInvalid
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, f.URL, nil)
+	if err != nil {
+		return ErrInvalid
+	}
+	req.Header.Set("User-Agent", "CraftMind-Nova/0.6.0 (github.com/werder614-sys/CraftMind-Nova)")
+	client := http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, e := client.Do(req)
+	if e != nil {
+		return e
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == 404 || resp.StatusCode == 410 {
+		return ErrMissing
+	}
+	if resp.StatusCode != 200 || resp.ContentLength >= 0 && resp.ContentLength != f.Size {
+		return ErrInvalid
+	}
+	return nil
+}
 
 type Edge struct {
 	ID   string `json:"project_id"`
