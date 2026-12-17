@@ -6,9 +6,17 @@
 
 The [reconstructed installer](CHANGELOG.md) now supports Java discovery and provisioning, isolated game instances, cache validation, demo launch and a process console. Vanilla, Fabric, Quilt, Forge and NeoForge reached the demo menu in the [Linux test matrix](README.md#tested-game-configurations). The original v0.2.4 source remains unavailable.
 
-## Desktop migration · Wails
+## v0.3.1 · Wails desktop
 
-The [desktop preview](docs/DESKTOP.md) uses Wails v2, embedded JavaScript modules, Go bindings and status events. Windows requires WebView2. Linux requires WebKitGTK 4.1. The installer, CLI and saved instances retain their existing formats. The [v0.3.0 release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) remains the browser-based checkpoint.
+The [desktop application](docs/DESKTOP.md) uses Wails v2, embedded JavaScript modules, Go bindings and status events. Windows requires WebView2. Linux requires WebKitGTK 4.1. The installer, CLI and saved instances retain their existing formats. The [v0.3.0 release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) remains the browser-based checkpoint.
+
+## v0.4.0 · Microsoft accounts
+
+The [account module](docs/AUTHENTICATION.md) adds a system-browser sign-in, session recovery, Xbox Live and XSTS, Minecraft access and profile checks, skin-based avatars and account switching. The Wails UI keeps the existing built-in demo available separately. Windows and Linux CI exercise the native credential stores and simulated account actions. See [the verification matrix](README.md#tested-game-configurations).
+
+## v0.5.0 · Library and Discover
+
+The desktop now supports empty projects, library cards, Modrinth discovery and separate wishlists. Supported client archives install into a fresh instance. [Live tests](docs/DISCOVERY.md) cover one Fabric pack and three mods.
 
 ## Next verification milestones
 
@@ -18,16 +26,16 @@ The [desktop preview](docs/DESKTOP.md) uses Wails v2, embedded JavaScript module
 2. Prepare **Nova Test** with Minecraft 1.21.1, Fabric Loader 0.16.10, Fabric API and Sodium. Check automatic Java setup, cancellation, retry and cache reuse.
 3. Enter a demo nickname, select **Играть**, confirm the demo menu and verify the Fabric version in the current log. Close the launcher window with the game running, then exit Minecraft normally. Check that the log ends with the correct exit code and that worlds and settings remain intact.
 
-### Microsoft accounts
+### Live account verification
 
-Minecraft Services API approval is pending. After approval, implement browser sign-in with OAuth and PKCE, Xbox Live, XSTS, Minecraft Services, entitlement and profile checks, secure renewal and sign-out. Follow the [privacy requirements](PRIVACY.md). Verify the complete session with an entitled account before advertising full-game support.
+Follow the [manual acceptance steps](docs/AUTHENTICATION.md#manual-acceptance) with an eligible personal account. Verify profile restoration, purchase and subscription responses, revoked consent, a licensed launch and a connection to an authorized online-mode server. Repeat across the tested loaders. Keep personal data and credentials out of test reports.
 
 ## Further development
 
 ### Loaders and mod catalogs
 
 - Expand the tested game and loader matrix. Use mod requirements to choose compatible versions from official catalogs.
-- Bring Modrinth search from the CLI into the desktop interface and resolve dependencies beyond the preset. Add CurseForge later if authorized API access is available.
+- Verify more pack formats and loaders. Test the CurseForge adapter only with authorized API access.
 
 ### Build a pack from the player's mod list
 
@@ -38,4 +46,4 @@ Minecraft Services API approval is pending. After approval, implement browser si
 
 ### Later work
 
-Pack import and export, richer account and instance management and visual design remain planned. Wails is the desktop framework.
+Local archive import and pack export, richer account and instance management and visual design remain planned. Wails is the desktop framework.

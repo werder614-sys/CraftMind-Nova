@@ -153,6 +153,11 @@ func (c *Client) Run(ctx context.Context, send func(Event)) (Outcome, error) {
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
+	args, err := c.processArgs()
+	if err != nil {
+		return result, err
+	}
+	defer clear(args)
 	before := crashFiles(c.root)
 	result.Log = "logs/nova-" + time.Now().Format("20060102-150405") + "-" + rand.Text()[:6] + ".log"
 	file, err := c.root.OpenFile(result.Log, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
@@ -160,19 +165,25 @@ func (c *Client) Run(ctx context.Context, send func(Event)) (Outcome, error) {
 		return result, err
 	}
 	defer file.Close()
-	sink := &console{log: file, left: 16 << 20, info: c.Info, filter: logsafe.New(c.dir, filepath.Dir(filepath.Dir(c.dir))), send: send}
-	cmd := javaruntime.Command(ctx, c.java, c.args...)
+	sink := &console{log: file, left: 16 << 20, info: c.Info, filter: logsafe.New(c.dir, filepath.Dir(filepath.Dir(c.dir))).WithSecret(c.access.Value()), send: send}
+	cmd := javaruntime.Command(ctx, c.java, args...)
 	cmd.Dir = c.dir
 	cmd.Cancel = func() error { return stopProcess(cmd.Process) }
 	cmd.WaitDelay = 15 * time.Second
 	out, stderr := &lines{sink: sink, stream: "stdout"}, &lines{sink: sink, stream: "stderr"}
 	cmd.Stdout, cmd.Stderr = out, stderr
-	sink.line("nova", fmt.Sprintf("Minecraft %s | %s %s | Java %s %s | %d MiB | demo", c.Info.MC, c.Info.Loader, c.Info.Version, c.Info.Java, c.Info.Arch, c.Info.MemoryMiB))
+	mode := "demo"
+	if c.Info.Online {
+		mode = "Microsoft"
+	}
+	sink.line("nova", fmt.Sprintf("Minecraft %s | %s %s | Java %s %s | %d MiB | %s", c.Info.MC, c.Info.Loader, c.Info.Version, c.Info.Java, c.Info.Arch, c.Info.MemoryMiB, mode))
 	if err = cmd.Start(); err != nil {
 		sink.line("nova", "Could not start Java")
 		return result, err
 	}
 	result.Started = true
+	clear(args)
+	clear(cmd.Args)
 	if send != nil {
 		sink.mu.Lock()
 		send(Event{PID: cmd.Process.Pid})
@@ -184,6 +195,9 @@ func (c *Client) Run(ctx context.Context, send func(Event)) (Outcome, error) {
 	result.LoaderConfirmed = sink.confirmed
 	result.ExitCode = cmd.ProcessState.ExitCode()
 	result.CrashReport = latestCrash(before, crashFiles(c.root))
+	if result.CrashReport != "" {
+		result.CrashReport = sink.filter.Line(result.CrashReport)
+	}
 	sink.line("nova", fmt.Sprintf("Exit code %d", result.ExitCode))
 	if result.CrashReport != "" {
 		sink.line("nova", "Crash report: "+result.CrashReport)

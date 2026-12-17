@@ -25,6 +25,7 @@ def verify(binary):
     files = [f for f in frontend.rglob("*") if f.is_file()]
     assert files and all(f.read_bytes() in data for f in files), "incomplete desktop resources"
     assert b"NativeProbe.Finish" not in data, "test code in production"
+    assert b"native-fixture-msa" not in data, "test account transport in production"
     modules = subprocess.check_output(["go", "version", "-m", binary], text=True)
     assert "github.com/wailsapp/wails/v2" in modules
     assert "-tags=desktop,production" in modules

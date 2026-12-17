@@ -18,9 +18,14 @@ import (
 	"time"
 
 	"craftmind.local/nova/install"
+	"craftmind.local/nova/internal/accounts"
+	"craftmind.local/nova/internal/auth"
+	"craftmind.local/nova/internal/auth/microsoft"
 	"craftmind.local/nova/internal/launcher"
+	"craftmind.local/nova/internal/vault"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/zalando/go-keyring"
 )
 
 // WebView2 initializes COM on the initial OS thread. Keep the fixture on
@@ -41,6 +46,7 @@ func TestMain(m *testing.M) {
 // first transfer waits for a real cancellation from the native window.
 type fixtureTransport struct {
 	downloads atomic.Int32
+	loopback  http.RoundTripper
 }
 
 func (f *fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -51,7 +57,12 @@ func (f *fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		"assetIndex":{"id":"17","url":"https://piston-meta.mojang.com/index","sha1":"%x","size":%d}}`,
 		sha1.Sum([]byte(payload)), sha1.Sum([]byte(index)), len(index))
 	var body string
+	if req.URL.Hostname() == "localhost" {
+		return f.loopback.RoundTrip(req)
+	}
 	switch req.URL.Path {
+	case "/v2/search":
+		body = `{"hits":[],"total_hits":0}`
 	case "/mc/game/version_manifest_v2.json":
 		body = fmt.Sprintf(`{"versions":[{"id":"1.21.1","type":"release","url":"https://piston-meta.mojang.com/profile","sha1":"%x"}]}`, sha1.Sum([]byte(profile)))
 	case "/v2/versions/loader/1.21.1":
@@ -77,7 +88,10 @@ var nativeScript string
 
 // NativeProbe exists only in this test binary. The shipped App has no hooks
 // for evaluating code, redirecting providers, or returning diagnostic data.
-type NativeProbe struct{ result chan string }
+type NativeProbe struct {
+	result   chan string
+	accounts *accountTransport
+}
 
 func (p *NativeProbe) Finish(message string) { p.result <- message }
 
@@ -101,22 +115,33 @@ func TestNativeWindow(t *testing.T) {
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}
-	t.Log("Native UI, Wails bindings, cancellation, installation, cache and clean window close verified")
+	t.Log("Native UI, simulated account lifecycle, Wails bindings, project selection, wishlist, cancellation, installation, cache and clean window close verified")
 }
 
 func runNativeFixture(dir string) error {
 	data := filepath.Join(dir, "NovaData")
-	transport := &fixtureTransport{}
+	transport := &fixtureTransport{loopback: http.DefaultTransport}
+	http.DefaultTransport = transport
+	defer func() { http.DefaultTransport = transport.loopback }()
 	install.Client = &http.Client{Transport: transport, Timeout: 15 * time.Second}
-	app := &App{service: launcher.New(data)}
+	keyring.MockInit()
+	defer keyring.MockRestore()
+	probe := &NativeProbe{result: make(chan string, 1), accounts: &accountTransport{}}
+	app := &App{}
+	manager, err := accounts.Open(filepath.Join(dir, "Accounts"), vault.System(), microsoft.Client{
+		Open: probe.accounts.open, HTTP: auth.HTTP{Transport: probe.accounts}, Returned: app.returnFromBrowser,
+	})
+	if err != nil {
+		return err
+	}
+	app.service = launcher.NewWithAccounts(data, manager, nil)
 	cfg := desktop(app)
 	cfg.Windows.WebviewUserDataPath = filepath.Join(dir, "WebView")
-	probe := &NativeProbe{result: make(chan string, 1)}
 	cfg.Bind = append(cfg.Bind, probe)
 	cfg.OnDomReady = func(ctx context.Context) {
 		runtime.WindowExecJS(ctx, nativeScript)
 	}
-	err := wails.Run(cfg)
+	err = wails.Run(cfg)
 	app.close()
 	app.service.Wait()
 	if err != nil {
@@ -131,6 +156,9 @@ func runNativeFixture(dir string) error {
 		return fmt.Errorf("window exited before the native test finished")
 	}
 	last := app.service.Status()
+	if probe.accounts.attempts.Load() != 5 || probe.accounts.profiles.Load() != 8 || probe.accounts.checks.Load() != 9 || len(manager.Snapshot().Accounts) != 0 {
+		return fmt.Errorf("account actions did not finish as expected")
+	}
 	if !app.closed || transport.downloads.Load() != 2 || last.Result != "installed" || last.Overall.Cached != 1 {
 		return fmt.Errorf("unexpected final result %s, cached %d, transfers %d", last.Result, last.Overall.Cached, transport.downloads.Load())
 	}

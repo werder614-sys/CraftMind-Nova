@@ -12,6 +12,7 @@ import (
 )
 
 const statusEvent = "nova:status"
+const accountsEvent = "nova:accounts"
 
 // Only the exported methods on App are exposed to the WebView. Lifecycle
 // hooks and the process supervisor stay private to Go.
@@ -29,6 +30,14 @@ func (a *App) startup(ctx context.Context) {
 		return
 	}
 	a.window = ctx
+	go a.service.WatchAccounts(func(snapshot launcher.AccountStatus) {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if !a.closed {
+			runtime.EventsEmit(ctx, accountsEvent, snapshot)
+		}
+	})
+	a.service.Restore()
 	go a.service.Watch(func(snapshot launcher.Status) {
 		a.mu.Lock()
 		defer a.mu.Unlock()
@@ -36,6 +45,18 @@ func (a *App) startup(ctx context.Context) {
 			runtime.EventsEmit(ctx, statusEvent, snapshot)
 		}
 	})
+}
+
+func (a *App) returnFromBrowser() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.closed || a.window == nil {
+		return
+	}
+	if runtime.WindowIsMinimised(a.window) {
+		runtime.WindowUnminimise(a.window)
+	}
+	runtime.WindowShow(a.window)
 }
 
 func (a *App) close() {
@@ -49,11 +70,33 @@ func (a *App) close() {
 type InitialState struct {
 	Settings launcher.Settings
 	Status   launcher.Status
+	Accounts launcher.AccountStatus
 }
 
 // Subscribe before Initial to cover events racing with the initial snapshot.
 func (a *App) Initial() InitialState {
-	return InitialState{Settings: a.service.Settings(), Status: a.service.Status()}
+	return InitialState{Settings: a.service.Settings(), Status: a.service.Status(), Accounts: a.service.Accounts()}
+}
+
+// Only opaque local profile IDs cross the account command boundary.
+func (a *App) account(action, id string) (launcher.AccountStatus, error) {
+	err := a.service.AccountAction(action, id)
+	return a.service.Accounts(), err
+}
+func (a *App) SignIn(id string) (launcher.AccountStatus, error) { return a.account("login", id) }
+func (a *App) SelectAccount(id string) (launcher.AccountStatus, error) {
+	return a.account("select", id)
+}
+func (a *App) RefreshAccount(id string) (launcher.AccountStatus, error) {
+	return a.account("refresh", id)
+}
+func (a *App) SignOut(id string) (launcher.AccountStatus, error) { return a.account("logout", id) }
+func (a *App) RemoveAccount(id string) (launcher.AccountStatus, error) {
+	return a.account("remove", id)
+}
+func (a *App) CancelAccount(id uint64) (launcher.AccountStatus, error) {
+	err := a.service.CancelAccount(id)
+	return a.service.Accounts(), err
 }
 
 func (a *App) Catalog() ([]string, error)                        { return a.service.Catalog() }

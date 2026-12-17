@@ -1,0 +1,78 @@
+package install
+
+import (
+	"archive/zip"
+	"bytes"
+	"craftmind.local/nova/internal/content"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestProjectAndIndependentWishlists(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"Первый", "Second"} {
+		if e := CreateProject(dir, name); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if CreateProject(dir, "Первый") == nil || CreateProject(dir, "../invalid") == nil {
+		t.Fatal("overwriting project")
+	}
+	i := content.Item{Title: "Sample", Kind: "mod", Source: "modrinth", ID: "123"}
+	for range 2 {
+		if list, e := Wishlist(dir, "Первый", &i, false); e != nil || len(list) != 1 {
+			t.Fatal(list, e)
+		}
+	}
+	if list, e := Wishlist(dir, "Second", nil, false); e != nil || len(list) != 0 {
+		t.Fatal(list, e)
+	}
+	if _, e := os.Stat(filepath.Join(dir, "instances", "Первый", "mods")); !os.IsNotExist(e) {
+		t.Fatal("created mods directory")
+	}
+	i.Source = "curseforge"
+	if list, e := Wishlist(dir, "Первый", &i, false); e != nil || len(list) != 2 {
+		t.Fatal(list, e)
+	}
+	if list, e := Wishlist(dir, "Первый", &i, true); e != nil || len(list) != 1 || list[0].Source != "modrinth" {
+		t.Fatal(list, e)
+	}
+	root, e := os.OpenRoot(dir)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer root.Close()
+	r, e := openRecord(root, "instances/Первый", Request{Name: "Первый", Root: dir, MC: "1.21.1", Loader: "vanilla"})
+	if e != nil || r.save(root, "installing") != nil {
+		t.Fatal("draft promotion", e)
+	}
+	if list, e := Wishlist(dir, "Первый", nil, false); e != nil || len(list) != 1 {
+		t.Fatal("lost wishlist")
+	}
+}
+func TestArchiveBoundaries(t *testing.T) {
+	for _, name := range []string{"config/a.toml", "../evil", "saves/world/level.dat", "instance.json", "mods/evil.exe", "config/../../evil", "C:/file", "config/CON"} {
+		var b bytes.Buffer
+		w := zip.NewWriter(&b)
+		index, _ := w.Create("modrinth.index.json")
+		index.Write([]byte(`{"formatVersion":1,"game":"minecraft","dependencies":{"minecraft":"1.21.1","fabric-loader":"0.16.7"}}`))
+		file, _ := w.Create("overrides/" + name)
+		file.Write([]byte("option=true"))
+		w.Close()
+		idx, extra, e := packFiles(b.Bytes())
+		if name != "config/a.toml" {
+			if e == nil {
+				t.Fatal(name)
+			}
+			continue
+		}
+		if e != nil || extra[name] == nil {
+			t.Fatal("config", e)
+		}
+		cfg, e := idx.settings(PackRequest{Root: t.TempDir(), Name: "FPS"})
+		if e != nil || cfg.MC != "1.21.1" || cfg.Version != "0.16.7" || cfg.Loader != "fabric" {
+			t.Fatal(cfg, e)
+		}
+	}
+}

@@ -1,0 +1,94 @@
+// Package content normalizes catalog metadata. Search never downloads game files.
+package content
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+type Item struct {
+	ID, Source, Kind, Title, Author, Icon, Description string
+	Downloads                                          int64
+}
+type Query struct {
+	Text, Kind, Source, MC, Loader, Category, Sort string
+	Offset                                         int
+}
+type Page struct {
+	Items []Item
+	Total int
+}
+type Source interface {
+	Search(context.Context, Query) (Page, error)
+}
+
+var ident = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,80}$`)
+var filter = regexp.MustCompile(`^[a-zA-Z0-9._+-]{0,80}$`)
+var kinds = []string{"mod", "modpack", "resourcepack", "shader"}
+var loaders = []string{"", "fabric", "forge", "quilt", "neoforge"}
+var sorts = []string{"relevance", "downloads", "updated", "newest"}
+
+const Limit = 12
+
+var ErrInvalid = errors.New("Проверьте параметры поиска или данные проекта.")
+var ErrKey = errors.New("CurseForge отключён. Требуется ключ официального API.")
+
+func (q Query) Valid() bool {
+	return len(q.Text) <= 500 && q.Offset >= 0 && q.Offset <= 9900 && slices.Contains(kinds, q.Kind) && slices.Contains(sorts, q.Sort) && slices.Contains(loaders, q.Loader) && filter.MatchString(q.MC) && filter.MatchString(q.Category)
+}
+func (i Item) Valid() bool {
+	if !ident.MatchString(i.ID) || !slices.Contains(kinds, i.Kind) || !slices.Contains([]string{"modrinth", "curseforge"}, i.Source) || strings.TrimSpace(i.Title) == "" || len(i.Title) > 512 || len(i.Author) > 256 || len(i.Description) > 4096 || len(i.Icon) > 1024 {
+		return false
+	}
+	if i.Icon == "" {
+		return true
+	}
+	u, e := url.Parse(i.Icon)
+	if e != nil || u.Scheme != "https" || u.User != nil {
+		return false
+	}
+	if i.Source == "modrinth" {
+		return u.Host == "cdn.modrinth.com"
+	}
+	return u.Host == "mediafilez.forgecdn.net" || u.Host == "media.forgecdn.net"
+}
+
+func read(ctx context.Context, address, key string, target any) error {
+	req, e := http.NewRequestWithContext(ctx, "GET", address, nil)
+	if e != nil {
+		return ErrInvalid
+	}
+	req.Header.Set("User-Agent", "CraftMind-Nova/0.5.0 (github.com/werder614-sys/CraftMind-Nova)")
+	if key != "" {
+		req.Header.Set("x-api-key", key)
+	}
+	c := http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	res, e := c.Do(req)
+	if e != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("Каталог недоступен. Проверьте подключение.")
+	}
+	defer res.Body.Close()
+	if res.StatusCode == 429 {
+		return errors.New("Превышен лимит запросов. Повторите позже.")
+	}
+	if res.StatusCode != 200 {
+		return errors.New("Каталог отклонил запрос. Проверьте фильтры и повторите попытку.")
+	}
+	const limit = 16 << 20
+	raw, e := io.ReadAll(io.LimitReader(res.Body, limit+1))
+	if e != nil || len(raw) > limit || json.Unmarshal(raw, target) != nil {
+		return errors.New("Некорректный ответ каталога.")
+	}
+	return nil
+}
