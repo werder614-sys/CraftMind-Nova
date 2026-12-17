@@ -148,7 +148,7 @@ func runNativeFixture(dir string) error {
 		return fmt.Errorf("window exited before the native test finished")
 	}
 	last := app.service.Status()
-	if probe.accounts.attempts.Load() != 3 || probe.accounts.profiles.Load() != 4 || len(manager.Snapshot().Accounts) != 0 {
+	if probe.accounts.attempts.Load() != 5 || probe.accounts.profiles.Load() != 8 || probe.accounts.checks.Load() != 9 || len(manager.Snapshot().Accounts) != 0 {
 		return fmt.Errorf("account actions did not finish as expected")
 	}
 	if !app.closed || transport.downloads.Load() != 2 || last.Result != "installed" || last.Overall.Cached != 1 {

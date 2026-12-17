@@ -22,6 +22,8 @@ type accountTransport struct {
 	attempts atomic.Int32
 	checks   atomic.Int32
 	profiles atomic.Int32
+	second   atomic.Bool
+	denied   atomic.Bool
 }
 
 func (p *NativeProbe) BrowserWaiting() bool { return p.accounts.attempts.Load() == 1 }
@@ -58,14 +60,30 @@ func (f *accountTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	var body string
 	switch r.URL.Host + r.URL.Path {
 	case "login.microsoftonline.com/consumers/oauth2/v2.0/token":
-		body = `{"token_type":"Bearer","access_token":"native-fixture-msa","refresh_token":"native-fixture-renew"}`
+		if err := r.ParseForm(); err != nil {
+			return nil, err
+		}
+		interactive := r.PostForm.Get("grant_type") == "authorization_code"
+		f.denied.Store(interactive && f.attempts.Load() == 5)
+		f.second.Store((interactive && f.attempts.Load() == 4) || r.PostForm.Get("refresh_token") == "native-fixture-b")
+		refresh := "native-fixture-a"
+		if f.second.Load() {
+			refresh = "native-fixture-b"
+		}
+		body = fmt.Sprintf(`{"token_type":"Bearer","access_token":"native-fixture-msa","refresh_token":%q}`, refresh)
 	case "user.auth.xboxlive.com/user/authenticate", "xsts.auth.xboxlive.com/xsts/authorize":
-		body = `{"Token":"native-fixture-xbox","DisplayClaims":{"xui":[{"uhs":"23","xid":"11111"}]}}`
+		xid := "11111"
+		if f.second.Load() {
+			xid = "22222"
+		}
+		body = fmt.Sprintf(`{"Token":"native-fixture-xbox","DisplayClaims":{"xui":[{"uhs":"23","xid":%q}]}}`, xid)
 	case "api.minecraftservices.com/authentication/login_with_xbox":
 		body = `{"access_token":"native-fixture-game","token_type":"Bearer","expires_in":86400}`
 	case "api.minecraftservices.com/entitlements/license":
 		if f.checks.Add(1) == 1 {
 			body = `{"items":[{"name":"game_minecraft"}]}`
+		} else if f.denied.Load() {
+			body = `{"items":[]}`
 		} else {
 			body = `{"items":[{"name":"product_minecraft"}]}`
 		}
@@ -74,7 +92,11 @@ func (f *accountTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		if f.profiles.Add(1) > 1 {
 			name = "NovaUpdated"
 		}
-		body = fmt.Sprintf(`{"id":%q,"name":%q,"skins":[{"state":"ACTIVE","variant":"SLIM","url":"https://%s"}],"capes":[{"state":"ACTIVE","url":"https://%s"}]}`, id, name, skin, skin)
+		if f.second.Load() {
+			body = `{"id":"22222222222222222222222222222222","name":"SecondUser","skins":[{"state":"ACTIVE","variant":"CLASSIC","url":"https://` + skin + `"}]}`
+		} else {
+			body = fmt.Sprintf(`{"id":%q,"name":%q,"skins":[{"state":"ACTIVE","variant":"SLIM","url":"https://%s"}],"capes":[{"state":"ACTIVE","url":"https://%s"}]}`, id, name, skin, skin)
+		}
 	case skin:
 		src := image.NewNRGBA(image.Rect(0, 0, 64, 64))
 		src.SetNRGBA(8, 8, color.NRGBA{R: 255, A: 255})
