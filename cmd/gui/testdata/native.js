@@ -2,10 +2,10 @@
   const byId = id => document.getElementById(id);
   async function until(predicate, label) {
     for (let i = 0; i < 250; i++) {
-      if (predicate()) return;
+      if (await predicate()) return;
       await new Promise(resolve => setTimeout(resolve, 40));
     }
-    throw new Error(label + " · " + ["status", "error", "catalogMessage", "diagnostic"]
+    throw new Error(label + " · " + ["status", "error", "catalogMessage", "accountMessage", "diagnostic"]
       .map(id => byId(id)?.textContent).join(" / "));
   }
 
@@ -17,6 +17,51 @@
         !document.querySelector('[aria-label="Проверить · Smoke"]') ||
         byId("ver").value !== "0.16.10" || !byId("root").value) throw new Error("resources or bindings");
     const api = window.go.main.App;
+    const accountEvents = [];
+    const offAccounts = window.runtime.EventsOn("nova:accounts", s => accountEvents.push(s));
+    const idle = () => !byId("accountFields").disabled;
+    const name = () => byId("player").value;
+    const selectAccount = id => {
+      byId("account").value = id;
+      byId("account").dispatchEvent(new Event("change"));
+    };
+    byId("signIn").click();
+    await until(() => !byId("cancelAccount").hidden && !byId("cancelAccount").disabled &&
+      byId("start").disabled && window.go.main.NativeProbe.BrowserWaiting(), "browser pending");
+    byId("cancelAccount").click();
+    await until(() => idle() && byId("cancelAccount").hidden &&
+      accountEvents.some(s => s.Code === "consent_canceled"), "cancel sign-in");
+    byId("signIn").click();
+    await until(() => idle() && name() === "NovaTest" && byId("avatar").naturalWidth === 64 &&
+      byId("license").textContent === "Доступ по подписке", "mock sign-in and avatar");
+    const id = byId("account").value;
+    if (!id || !byId("nickname").disabled || byId("skinModel").textContent !== "Slim · Плащ") {
+      throw new Error("profile presentation");
+    }
+    byId("refreshAccount").click();
+    await until(() => idle() && name() === "NovaUpdated" &&
+      byId("license").textContent === "Лицензия подтверждена", "profile refresh");
+    byId("signOut").click();
+    await until(() => idle() && byId("signOut").hidden && !byId("reauthorize").hidden &&
+      byId("account").value === id, "local sign-out");
+    byId("reauthorize").click();
+    await until(() => idle() && !byId("signOut").hidden && byId("account").options.length === 2, "reauthorize");
+    selectAccount("");
+    await until(() => idle() && !name() && !byId("nickname").disabled, "select demo");
+    selectAccount(id);
+    await until(() => idle() && name() === "NovaUpdated" && byId("license").dataset.state === "ready", "restore account");
+    byId("removeAccount").click();
+    if (byId("confirmRemove").hidden) throw new Error("missing confirmation");
+    byId("keepAccount").click();
+    if (!byId("confirmRemove").hidden || byId("account").value !== id) throw new Error("keep account");
+    if (JSON.stringify([accountEvents, await api.Initial()]).includes("native-fixture-")) {
+      throw new Error("credential crossed the Wails boundary");
+    }
+    byId("removeAccount").click();
+    byId("deleteAccount").click();
+    await until(() => idle() && !name() && byId("account").options.length === 1 &&
+      !byId("nickname").disabled && byId("avatar").hidden, "remove account");
+    offAccounts();
     try {
       await api.Instances("relative");
       throw new Error("invalid path accepted");
@@ -24,7 +69,7 @@
       if (!String(e).includes("путь")) throw e;
     }
     byId("nickname").value = "--bad";
-    document.querySelector(".play").click();
+    document.querySelector('[aria-label="Играть · Smoke"]').click();
     if (!byId("playError").textContent.includes("16")) throw new Error("invalid nickname accepted");
 
     const events = [];

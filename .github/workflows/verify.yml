@@ -32,7 +32,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth xdotool dbus-x11 iproute2
+          sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev xvfb xauth xdotool dbus-x11 iproute2 gnome-keyring
       - name: Ensure WebView2 is available on the Windows runner
         if: runner.os == 'Windows'
         shell: pwsh
@@ -73,6 +73,20 @@ jobs:
       - name: Check for data races
         if: runner.os == 'Linux'
         run: go test -race -count=1 ./...
+      - name: Verify Windows Credential Manager with a disposable entry
+        if: runner.os == 'Windows'
+        env:
+          NOVA_TEST_OS_VAULT: '1'
+        run: go test -v -count=1 -timeout 45s -run '^TestNativeVault$' ./internal/vault
+      - name: Verify Secret Service on an isolated session bus
+        if: runner.os == 'Linux'
+        run: |
+          go test -c -o "$RUNNER_TEMP/vault.test" ./internal/vault
+          dbus-run-session -- bash -euo pipefail -c '
+            export HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)"
+            printf "%s" "$(openssl rand -hex 20)" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            NOVA_TEST_OS_VAULT=1 "$RUNNER_TEMP/vault.test" -test.v -test.timeout=30s -test.run "^TestNativeVault$"
+          '
       - name: Exercise Wails bindings and events in WebView2
         if: runner.os == 'Windows'
         run: go test -v -count=1 -timeout 90s -tags desktop,production,wv2runtime.error,nativecheck -run '^TestNativeWindow$' ./cmd/gui
