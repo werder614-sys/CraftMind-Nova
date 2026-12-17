@@ -106,7 +106,7 @@ func read(ctx context.Context, address, key string, target any) error {
 	if e != nil {
 		return ErrInvalid
 	}
-	req.Header.Set("User-Agent", "CraftMind-Nova/0.5.0 (github.com/werder614-sys/CraftMind-Nova)")
+	req.Header.Set("User-Agent", "CraftMind-Nova/0.6.0 (github.com/werder614-sys/CraftMind-Nova)")
 	if key != "" {
 		req.Header.Set("x-api-key", key)
 	}
@@ -119,6 +119,9 @@ func read(ctx context.Context, address, key string, target any) error {
 		return errors.New("Каталог недоступен. Проверьте подключение.")
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotFound {
+		return ErrMissing
+	}
 	if res.StatusCode == 429 {
 		return errors.New("Превышен лимит запросов. Повторите позже.")
 	}
