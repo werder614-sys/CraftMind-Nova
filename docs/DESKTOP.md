@@ -14,7 +14,9 @@ The production build uses the `desktop,production` tags. Windows uses the instal
 
 | Binding | Effect |
 | --- | --- |
-| `Initial` | Read defaults, available memory, account availability and the latest job snapshot. |
+| `Initial` | Read defaults, available memory, the public account view and the latest job snapshot. |
+| `SignIn`, `SelectAccount`, `RefreshAccount` | Add or reauthorize a profile, select a saved UUID or the demo, or refresh online access and the local avatar. |
+| `SignOut`, `RemoveAccount`, `CancelAccount` | Clear a local session, remove its profile or cancel a pending operation by its ID. |
 | `Catalog`, `Loaders`, `Instances`, `DiscoverJava` | Read provider metadata, local records and Java details. Catalog requests and probes have separate deadlines. |
 | `Install` | Validate a request and start asynchronous installation or repair. |
 | `Check`, `Play` | Reload the installed record, then prepare or run the selected game. The WebView cannot select an arbitrary main class or JVM argument list. |
@@ -25,10 +27,16 @@ The [launcher service](../internal/launcher) owns the job lock, cancellation and
 
 ### Events and component state
 
-1. [app.js](../cmd/gui/frontend/app.js) registers the `nova:status` listener before requesting `Initial`. Each job has an ID, and every change advances a revision across jobs.
+1. [app.js](../cmd/gui/frontend/app.js) registers the `nova:status` and `nova:accounts` listeners before requesting `Initial`. Each channel has its own job IDs and increasing revisions.
 2. The service coalesces frequent changes through a single pending signal. It sends full snapshots, including at most 200 recent log lines, with an 80 ms interval during bursts. It waits for changes when idle. Output continues to the filtered log independently of UI refreshes.
 3. [store.js](../cmd/gui/frontend/store.js) rejects stale or duplicate revisions from bindings and events. It tracks pending actions and ignores late replies for an older loader or data folder. [Components](../cmd/gui/frontend/components) render controls, catalog choices, instances, Java, progress and the console. Text from instances and logs uses text nodes.
 4. To add a page, register its setup function in `app.js` and subscribe to the shared store. Keep toolkit access in `bridge.js` and job logic in the service. Add a binding only when a new backend operation is needed.
+
+## Account boundary
+
+The [account coordinator](../internal/launcher/accounts.go) serializes account operations with installation and game preparation. A late click cannot switch the identity while a game is starting. The UI submits only the active UUID for an online request. Go verifies it against the selection and resolves a live identity after downloads. The UI receives profile and progress information, never a command line, token or OAuth URL.
+
+The only browser interaction is the [Microsoft flow](AUTHENTICATION.md). A temporary OAuth callback accepts the response and brings Nova back to the foreground. Closing the window cancels a pending login. Account metadata is independent of the instance directory and of the Wails WebView profile.
 
 ## Window and game lifetime
 
@@ -56,4 +64,6 @@ dbus-run-session -- xvfb-run -a -s "-screen 0 1366x900x24" go test -v -count=1 -
 
 The [native fixture](../cmd/gui/native_test.go) opens the real window with a temporary instance, a test-only probe and an in-memory provider transport. It exercises initialization, validation, cancellation, installation, cache reuse, progress and shutdown. It clicks Check and Play on an incomplete profile to verify that preparation errors reach the console before Java starts. The parent test removes the temporary WebView2 profile after the window process exits. It never authenticates, downloads Minecraft or starts a game. The [package check](../.github/scripts/check_package.py) independently starts the shipping executable outside the checkout, verifies a visible window and checks that the launcher has no listening TCP socket. It finishes by sending the native window-close request.
 
-Use a copy of an existing data folder for manual acceptance. Check Nova Test, launch the demo, confirm Fabric in the latest log and close Nova while the game is still open. After normal game exit, inspect `instances/Nova Test/logs/nova-*.log` for the exit code. This manual path requires a compatible graphics driver and game files.
+The [account fixture](../cmd/gui/account_native_test.go) handles simulated browser callbacks and service responses inside the native test. It checks cancel, sign-in, avatar loading, license states, refresh, sign-out, reauthorization, switching to the demo and back, and confirmed deletion. No real user account is involved. The separate `TestNativeVault` CI step exercises save, replacement, read and delete using a random value in a test-only namespace. Linux CI starts a temporary keyring on an isolated D-Bus session.
+
+Use a copy of an existing data folder for manual acceptance. Check Nova Test, launch the demo, confirm Fabric in the latest log and close Nova while the game is still open. After normal game exit, inspect `instances/Nova Test/logs/nova-*.log` for the exit code. This manual path requires a compatible graphics driver and game files. Use the [account checklist](AUTHENTICATION.md#manual-acceptance) separately for real sign-in and multiplayer.

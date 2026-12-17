@@ -4,7 +4,7 @@
 
 ## Which build this covers
 
-This notice covers the **v0.3.1 Wails desktop release**. The [v0.3.0 privacy notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.0/PRIVACY.md) covers the earlier browser build. The original v0.2.4 source is missing, so the data handling of that older Windows executable has not been independently verified.
+This notice covers the **v0.4.0 Microsoft accounts release**. The [v0.3.1 notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.1/PRIVACY.md) covers the first Wails release. The [v0.3.0 privacy notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.0/PRIVACY.md) covers the earlier browser build. The original v0.2.4 source is missing, so the data handling of that older Windows executable has not been independently verified.
 
 ## What happens today
 
@@ -12,18 +12,31 @@ This notice covers the **v0.3.1 Wails desktop release**. The [v0.3.0 privacy not
 
 - The desktop app loads its interface from the executable. The embedded WebView uses native Wails bindings to pass local settings and actions to Go. The launcher opens no TCP port for the interface. WebView2 on Windows and WebKitGTK on Linux may keep a local profile and cache under the operating system user account.
 - The selected folder contains shared assets, game versions and libraries. Each `instances/<name>/` folder has its own `instance.json` with settings and installation status, plus directories for mods, configuration, saves, resource packs and logs.
-- The launch form sends a demo nickname, memory limit and optional Java path directly to the application. The game receives a local identifier derived from the nickname. This is a demo identity. It grants no online account access.
+- The launch form sends either the selected Minecraft UUID or a demo nickname, plus the memory limit and optional Java path. The built-in demo receives a local identifier derived from the nickname. The demo grants no online account access.
 - Java discovery probes local Java executables. Automatic installation stores verified files under `runtimes/`. Forge and NeoForge run their client installers in temporary directories. Only use Java, mods and installers from sources you trust.
 - The launcher keeps recent console output in memory and writes a limited, filtered copy to `instances/<name>/logs/nova-*.log`. The game and mods can create their own logs and crash reports containing nicknames, identifiers, paths and hardware information. Review all logs before sharing them.
 - Closing the window cancels pending preparation. An active Minecraft process continues. A background part of Nova captures and filters its output until Java exits, then closes the log and removes temporary native libraries. Close Minecraft before leaving a shared computer.
-- This build has no Microsoft sign-in, project analytics or automatic crash upload. It never needs a Microsoft password.
+- Nova has no project analytics or automatic crash upload. You only enter your Microsoft password in the system browser on Microsoft's site.
+
+### Microsoft accounts
+
+- **Interactive sign-in** opens the system browser. Microsoft receives the public application ID, requested scopes, a random state, a PKCE challenge and a temporary local redirect address. A short-lived callback listens on the IPv4 loopback interface for up to three minutes. It receives an authorization code or error, checks state, then closes. Never share the browser URL.
+- **Session storage** uses Windows Credential Manager or the default Linux Secret Service keyring for each Microsoft refresh credential. No file fallback is used. Access tokens, Xbox tickets and PKCE verifiers stay in memory. When the launcher starts with a selected signed-in account it contacts the identity services to restore access. Checking or launching a signed-in instance also verifies current rights.
+- **Local metadata** includes Minecraft names, UUIDs, skin model and texture links, the active cape link, a locally composed avatar, last license status, sign-in flags and selected UUID. Nova keeps this in `Craftmind/Nova/accounts.json` inside the user's local application data directory on Windows or configuration directory on Linux. This information stays separate from game folders. The Wails interface can display the profile and status. It never receives credentials.
+- **Game launch** passes the Minecraft bearer, name, UUID and applicable Xbox and application identifiers to Java. The game token appears in the process arguments and may be visible to same-user utilities, Java and mods. Nova keeps it out of the launcher log, UI, persisted account index and Java argument files. Nova suppresses HotSpot's raw fatal error log for signed-in launches. Third-party programs, game logs, crash reporters and system diagnostics have their own policies.
+
+See [account storage and the launcher boundary](docs/AUTHENTICATION.md#account-data-and-launcher-boundary) for exact paths and technical details.
 
 ### Network requests
 
 Opening the GUI requests Minecraft and loader catalogs. This happens before you start an installation. Choosing a different version can trigger another catalog request.
 
-| Provider | What the installer requests |
+| Provider | Data and purpose |
 | --- | --- |
+| Microsoft identity platform | Consent, code exchange and session renewal for a personal Microsoft account |
+| Xbox Live and XSTS | Microsoft access grant, Xbox user ticket and a Minecraft-specific authorization ticket |
+| Minecraft Services | Xbox identity, game access token, Java Edition rights and player profile |
+| Minecraft textures and Mojang skin templates | Original skin PNG or a standard skin for local avatar composition. These requests carry no account bearer. |
 | Mojang and Minecraft download services | Version metadata, the game client, libraries, game assets, Java manifests and runtimes |
 | Fabric, Quilt, Forge, NeoForge and Maven repositories | Loader versions, profiles, installers, dependencies, file sizes and checksums |
 | Modrinth and its download service | Mod versions and files for the selected preset, or search terms and project IDs entered through the CLI |
@@ -34,20 +47,12 @@ Demo mode does not turn off networking. Minecraft may request public keys and pr
 
 GitHub hosts the source, build artifacts and public discussions under the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
-## Planned sign-in
-
-The following safeguards are requirements for [account support](ROADMAP.md). Minecraft Services API approval is pending.
-
-| Planned action | Data and purpose | Safeguards |
-| --- | --- | --- |
-| Microsoft sign-in | A temporary authorization code lets the launcher request a session. | Use the system browser, OAuth with PKCE and a short-lived local callback. Never collect the player's password. |
-| Ownership check | The launcher will exchange tokens with Xbox Live and Minecraft Services to verify entitlement and retrieve a player profile. | Keep tokens out of logs and interface URLs. Only send them to the intended service. |
-| Session renewal | A refresh token may allow the launcher to renew access. | Keep it in the operating system's credential store, such as Windows Credential Manager. |
-
 Microsoft describes its own data handling in the [Microsoft Privacy Statement](https://privacy.microsoft.com/en-us/privacystatement).
 
 ## Shared computers and public reports
 
+- Exit Minecraft. **Выйти** deletes the selected local refresh credential and keeps the display card. **Удалить** also clears that profile's metadata and icon after confirmation. Repeat for every personal account. Closing Nova, selecting the demo, deleting the executable or moving the game data does not sign you out.
+- Sign out of the browser separately. Local removal does not revoke Microsoft consent or end an already running game. You can review or revoke app permissions in your [Microsoft account](https://account.live.com/consent/Manage). Anyone using the same OS account may have access to saved sessions.
 - Use a folder you control. The installer keeps files until you remove them. Back up worlds and configuration before clearing data. Other instances may rely on the same cache.
 - GitHub issues and pull requests in this repository are public. Share only the relevant error, version and steps to reproduce the problem.
 - Remove passwords, tokens, sign-in links, account identifiers, personal paths and private server addresses from reports and screenshots. Never upload an entire instance or credentials file.
