@@ -14,6 +14,10 @@ The [desktop application](docs/DESKTOP.md) uses Wails v2, embedded JavaScript mo
 
 The [account module](docs/AUTHENTICATION.md) adds a system-browser sign-in, session recovery, Xbox Live and XSTS, Minecraft access and profile checks, skin-based avatars and account switching. The Wails UI keeps the existing built-in demo available separately. Windows and Linux CI exercise the native credential stores and simulated account actions. See [the verification matrix](README.md#tested-game-configurations).
 
+## v0.5.0 · Library and Discover
+
+The desktop now supports empty projects, library cards, Modrinth discovery and separate wishlists. Supported client archives install into a fresh instance. [Live tests](docs/DISCOVERY.md) cover one Fabric pack and three mods.
+
 ## Next verification milestones
 
 ### Windows acceptance test
@@ -31,7 +35,7 @@ Follow the [manual acceptance steps](docs/AUTHENTICATION.md#manual-acceptance) w
 ### Loaders and mod catalogs
 
 - Expand the tested game and loader matrix. Use mod requirements to choose compatible versions from official catalogs.
-- Bring Modrinth search from the CLI into the desktop interface and resolve dependencies beyond the preset. Add CurseForge later if authorized API access is available.
+- Verify more pack formats and loaders. Test the CurseForge adapter only with authorized API access.
 
 ### Build a pack from the player's mod list
 
@@ -42,4 +46,4 @@ Follow the [manual acceptance steps](docs/AUTHENTICATION.md#manual-acceptance) w
 
 ### Later work
 
-Pack import and export, richer account and instance management and visual design remain planned. Wails is the desktop framework.
+Local archive import and pack export, richer account and instance management and visual design remain planned. Wails is the desktop framework.

@@ -61,9 +61,9 @@ An empty `.accounts.lock` file beside the index coordinates credential rotation 
 
 Automated tests substitute service replies and never use a personal account to start Minecraft. The public OAuth redirect can be checked without signing in. That check cannot exercise token exchange, entitlement or multiplayer. Use a trusted computer and a real eligible account for the following steps.
 
-1. Start the released desktop app. Cancel the first browser attempt and verify that the account selection stays unchanged. Repeat and sign in only on Microsoft's site.
+1. Start the released desktop app and open the account menu at the bottom left. Cancel the first browser attempt and verify that the account selection stays unchanged. Repeat and sign in only on Microsoft's site.
 2. Confirm return to Nova. Compare the Java name, license indicator, face, hat, skin model and optional cape with your Minecraft profile. Refresh after a skin change.
 3. Restart Nova. Check silent restoration. Add a second account if available and switch back. Confirm the selected name before launching.
 4. Choose **Nova Test** with Minecraft 1.21.1 and Fabric 0.16.10. Use **Проверить**, then **Играть**. Verify the Fabric line in the current log and the expected player in the full game. Join a compatible online-mode server that you have permission to use. Repeat on Vanilla and the other loaders as available.
-5. Exit the game. Sign out and restart. The card should require sign-in. Reauthorize, then remove the account and confirm that saved games still exist. Sign out of the browser on a shared device.
+5. Exit the game. Sign out and restart. The profile in the account menu should require sign-in. Reauthorize, then remove the account and confirm that saved games still exist. Sign out of the browser on a shared device.
 6. Where suitable accounts are available, check access through an eligible subscription, missing rights, an uncreated profile and family restrictions. Report only the build, platform, step, and sanitized message. Do not share account links or tokens.

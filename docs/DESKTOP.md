@@ -6,11 +6,11 @@
 
 [cmd/gui/main.go](../cmd/gui/main.go) embeds the `frontend` directory and passes its filesystem to Wails v2. The production WebView loads these files in process. Wails uses a virtual origin internally. Nova creates no HTTP listener, application routes, WebSocket server or external browser process for the UI.
 
-The production build uses the `desktop,production` tags. Windows uses the installed WebView2 Runtime, with `wv2runtime.error` for missing prerequisites. Linux uses GTK 3 and the `webkit2_41` tag. The original HTML structure, Russian text, CSS, inline SVG icons and responsive layout remain in the application. No bundler or JavaScript package installation is needed.
+The production build uses the `desktop,production` tags. Windows uses the installed WebView2 Runtime, with `wv2runtime.error` for missing prerequisites. Linux uses GTK 3 and the `webkit2_41` tag. The Russian UI has a navigation bar, a scrollable library or catalog, a collapsible console and a persistent account and Play bar. No bundler or JavaScript package installation is needed.
 
 ## Bound methods and data flow
 
-[App](../cmd/gui/bindings.go) is the only type bound to the production WebView. The [JavaScript adapter](../cmd/gui/frontend/bridge.js) uses the Go methods injected into `window.go.main.App` and the Wails event and quit functions. Only the application origin can call these methods. The page blocks outbound connections with its content security policy and disables file drops. Catalog access stays in Go.
+[App](../cmd/gui/bindings.go) is the only type bound to the production WebView. The [JavaScript adapter](../cmd/gui/frontend/bridge.js) uses the Go methods injected into `window.go.main.App` and the Wails event and quit functions. Only the application origin can call these methods. The page blocks script-initiated network requests and permits provider images from an explicit CDN list with its content security policy and disables file drops. Catalog access stays in Go.
 
 | Binding | Effect |
 | --- | --- |
@@ -18,6 +18,9 @@ The production build uses the `desktop,production` tags. Windows uses the instal
 | `SignIn`, `SelectAccount`, `RefreshAccount` | Add or reauthorize a profile, select a saved UUID or the demo, or refresh online access and the local avatar. |
 | `SignOut`, `RemoveAccount`, `CancelAccount` | Clear a local session, remove its profile or cancel a pending operation by its ID. |
 | `Catalog`, `Loaders`, `Instances`, `DiscoverJava` | Read provider metadata, local records and Java details. Catalog requests and probes have separate deadlines. |
+| `Search`, `PackVersions` | Query [catalog providers](../internal/content) and list supported Modrinth archives. |
+| `InstallPack` | Start a cancellable staged installation using an official version ID. |
+| `CreateProject`, `Wishlist`, `ChangeWishlist` | Create an empty instance and read or change its metadata list. |
 | `Install` | Validate a request and start asynchronous installation or repair. |
 | `Check`, `Play` | Reload the installed record, then prepare or run the selected game. The WebView cannot select an arbitrary main class or JVM argument list. |
 | `Cancel` | Cancel preparation for the specified job ID. |
@@ -32,6 +35,8 @@ The [launcher service](../internal/launcher) owns the job lock, cancellation and
 3. [store.js](../cmd/gui/frontend/store.js) rejects stale or duplicate revisions from bindings and events. It tracks pending actions and ignores late replies for an older loader or data folder. [Components](../cmd/gui/frontend/components) render controls, catalog choices, instances, Java, progress and the console. Text from instances and logs uses text nodes.
 4. To add a page, register its setup function in `app.js` and subscribe to the shared store. Keep toolkit access in `bridge.js` and job logic in the service. Add a binding only when a new backend operation is needed.
 
+The store keeps one selection across both views. Each search, release query and wishlist load has its own generation guard. [Discover](../cmd/gui/frontend/components/browse.js) renders provider data as text and stores selection metadata separately from downloads. See [integration checks](DISCOVERY.md).
+
 ## Account boundary
 
 The [account coordinator](../internal/launcher/accounts.go) serializes account operations with installation and game preparation. A late click cannot switch the identity while a game is starting. The UI submits only the active UUID for an online request. Go verifies it against the selection and resolves a live identity after downloads. The UI receives profile and progress information, never a command line, token or OAuth URL.
@@ -40,7 +45,7 @@ The only browser interaction is the [Microsoft flow](AUTHENTICATION.md). A tempo
 
 ## Window and game lifetime
 
-The title-bar close button and **Завершить** share the Wails close hooks. They stop UI delivery, cancel catalog reads, Java probes and unfinished preparation. During an install, verified files stay in the shared cache. The application preserves the previous data folder selection rules and instance JSON format.
+The title-bar close button triggers the Wails close hooks. They stop UI delivery, cancel catalog reads, Java probes and unfinished preparation. During an install, verified files stay in the shared cache. The application preserves the previous data folder selection rules and instance JSON format.
 
 Before starting Java, the service transfers ownership of the job under the same lock used for closing the window. Closing before this point cancels preparation. Closing after it leaves the game context alive, including the interval before the PID arrives. A late Cancel request cannot become a Stop command. After Wails destroys the window, the Go process waits for outstanding work. It drains both game streams, records the exit code and any new crash report, then releases the instance's temporary native files. A new window does not attach to an existing process.
 

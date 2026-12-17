@@ -4,7 +4,7 @@
 
 ## Which build this covers
 
-This notice covers the **v0.4.0 Microsoft accounts release**. The [v0.3.1 notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.1/PRIVACY.md) covers the first Wails release. The [v0.3.0 privacy notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.0/PRIVACY.md) covers the earlier browser build. The original v0.2.4 source is missing, so the data handling of that older Windows executable has not been independently verified.
+This notice covers the **v0.5.0 Library and Discover release**. The [v0.3.1 notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.1/PRIVACY.md) covers the first Wails release. The [v0.3.0 privacy notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.0/PRIVACY.md) covers the earlier browser build. The original v0.2.4 source is missing, so the data handling of that older Windows executable has not been independently verified.
 
 ## What happens today
 
@@ -12,6 +12,7 @@ This notice covers the **v0.4.0 Microsoft accounts release**. The [v0.3.1 notice
 
 - The desktop app loads its interface from the executable. The embedded WebView uses native Wails bindings to pass local settings and actions to Go. The launcher opens no TCP port for the interface. WebView2 on Windows and WebKitGTK on Linux may keep a local profile and cache under the operating system user account.
 - The selected folder contains shared assets, game versions and libraries. Each `instances/<name>/` folder has its own `instance.json` with settings and installation status, plus directories for mods, configuration, saves, resource packs and logs.
+- Each project can store a local `wishlist.json` with source, project ID, type, title, author, icon URL, description and download count. Pack records include the source and release. A wishlist stays on this device. The WebView may request cover images from provider CDNs when displaying a saved card. Remove entries in Discover before sharing a folder. Downloaded archives can remain under `cache/modpacks/`.
 - The launch form sends either the selected Minecraft UUID or a demo nickname, plus the memory limit and optional Java path. The built-in demo receives a local identifier derived from the nickname. The demo grants no online account access.
 - Java discovery probes local Java executables. Automatic installation stores verified files under `runtimes/`. Forge and NeoForge run their client installers in temporary directories. Only use Java, mods and installers from sources you trust.
 - The launcher keeps recent console output in memory and writes a limited, filtered copy to `instances/<name>/logs/nova-*.log`. The game and mods can create their own logs and crash reports containing nicknames, identifiers, paths and hardware information. Review all logs before sharing them.
@@ -39,7 +40,8 @@ Opening the GUI requests Minecraft and loader catalogs. This happens before you 
 | Minecraft textures and Mojang skin templates | Original skin PNG or a standard skin for local avatar composition. These requests carry no account bearer. |
 | Mojang and Minecraft download services | Version metadata, the game client, libraries, game assets, Java manifests and runtimes |
 | Fabric, Quilt, Forge, NeoForge and Maven repositories | Loader versions, profiles, installers, dependencies, file sizes and checksums |
-| Modrinth and its download service | Mod versions and files for the selected preset, or search terms and project IDs entered through the CLI |
+| Modrinth and its download service | Desktop and CLI search terms, filters, project and release IDs, icons, presets, archives and client files |
+| CurseForge and its media CDN | Disabled by default. When an operator supplies a key, searches send the API key and query parameters to the official API. Displaying an icon can contact the CDN |
 
 Providers can see your network address, request time, requested resources and the launcher's user agent. The installer uses your folder and instance names locally. A repeat installation still contacts providers to check metadata, even if all payloads are cached.
 

@@ -2,6 +2,13 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Privacy](PRIVACY.md)
 
+## [v0.5.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.5.0) · Library and Discover · 2026-12-17
+
+- Select an instance in the adaptive library. Create an empty project or install a Minecraft version and loader. Use the account menu and shared Play button from either view.
+- Search, filter and sort Modrinth mods, packs, resource packs and shaders. Save independent wishlists with duplicate protection. CurseForge remains disabled without a key.
+- Install compatible Modrinth client packs as separate instances with verified files and staged overrides. Existing account and launch services remain in place.
+- [Linux integration checks](docs/DISCOVERY.md) reached the FPS Modpack demo menu and verified a three-mod wishlist, removal and persistence after restart.
+
 ## [v0.4.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.4.0) · Microsoft accounts · 2026-12-17
 
 [Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/CraftMind-Nova.exe) · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/CraftMind-Nova-linux-x64) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/SHA256SUMS.txt)
