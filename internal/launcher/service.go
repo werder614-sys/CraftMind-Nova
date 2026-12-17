@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"craftmind.local/nova/install"
+	"craftmind.local/nova/internal/auth"
 	"craftmind.local/nova/internal/launch"
 	"craftmind.local/nova/internal/logsafe"
 )
@@ -37,6 +38,7 @@ type Service struct {
 
 	mu                 sync.Mutex
 	state              Status
+	accounts           accountService
 	cancel             context.CancelFunc
 	closing, handedOff bool
 }
@@ -44,6 +46,7 @@ type Service struct {
 func New(root string) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	a := &Service{ctx: ctx, closeWindow: cancel, root: root, updates: make(chan struct{}, 1), run: install.Install}
+	a.accounts.update = make(chan struct{}, 1)
 	a.game = a.launch
 	return a
 }
@@ -109,7 +112,7 @@ func (a *Service) Install(r install.Request) error {
 	if err := r.Validate(); err != nil {
 		return err
 	}
-	return a.begin("install", r, func(ctx context.Context) error { return a.run(ctx, r, a.progress) })
+	return a.begin("install", r, "", func(ctx context.Context) error { return a.run(ctx, r, a.progress) })
 }
 
 func (a *Service) Launch(r launch.Request, check bool) error {
@@ -125,14 +128,17 @@ func (a *Service) Launch(r launch.Request, check bool) error {
 		action = "check"
 	}
 	instance := install.Request{Root: r.Root, Name: i.Name, MC: i.MC, Loader: i.Loader, Version: i.Version, Mods: i.Mods}
-	return a.begin(action, instance, func(ctx context.Context) error { return a.game(ctx, r, check) })
+	return a.begin(action, instance, r.AccountID, func(ctx context.Context) error { return a.game(ctx, r, check) })
 }
 
-func (a *Service) begin(action string, r install.Request, work func(context.Context) error) error {
+func (a *Service) begin(action string, r install.Request, accountID string, work func(context.Context) error) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.closing || a.state.Busy {
+	if a.closing || a.state.Busy || a.accounts.status.Busy {
 		return errors.New("Дождитесь окончания операции или закройте игру.")
+	}
+	if action != "install" && accountID != a.accounts.status.View.Active {
+		return auth.ErrAccountMismatch
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
@@ -178,7 +184,7 @@ func (a *Service) begin(action string, r install.Request, work func(context.Cont
 }
 
 func (a *Service) launch(ctx context.Context, r launch.Request, check bool) error {
-	c, err := launch.Prepare(ctx, r, a.progress)
+	c, err := launch.PrepareWithAccount(ctx, r, a.progress, a.accountProvider(r.AccountID))
 	if err != nil {
 		return err
 	}
@@ -232,6 +238,8 @@ func (a *Service) progress(p install.Progress) {
 	if p.Phase != a.state.Overall.Phase {
 		var line string
 		switch p.Phase {
+		case "account":
+			line = "Проверяем сессию, лицензию и профиль Minecraft."
 		case "preparing":
 			line = "Читаем профили игры и загрузчика."
 		case "checking", "java-checking":
@@ -268,7 +276,11 @@ func (a *Service) starting(ctx context.Context) error {
 	}
 	a.handedOff = true
 	a.state.Overall = install.Progress{Phase: "starting"}
-	a.state.appendLog("Запускаем Minecraft в деморежиме.")
+	if a.state.Game != nil && a.state.Game.Online {
+		a.state.appendLog("Запускаем Minecraft с аккаунтом Microsoft.")
+	} else {
+		a.state.appendLog("Запускаем Minecraft в деморежиме.")
+	}
 	a.changed()
 	return nil
 }

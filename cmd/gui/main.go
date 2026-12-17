@@ -3,10 +3,15 @@ package main
 import (
 	"context"
 	"embed"
+	"io"
 	"io/fs"
 	"os"
 
+	"craftmind.local/nova/internal/accounts"
+	"craftmind.local/nova/internal/auth/microsoft"
 	"craftmind.local/nova/internal/launcher"
+	"craftmind.local/nova/internal/vault"
+	"github.com/pkg/browser"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -44,7 +49,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	app := &App{service: launcher.New(root)}
+	app := &App{}
+	// No command output or OAuth URLs should be echoed by a desktop opener.
+	browser.Stdout, browser.Stderr = io.Discard, io.Discard
+	dir, storageErr := accounts.Directory()
+	var manager *accounts.Manager
+	if storageErr == nil {
+		manager, storageErr = accounts.Open(dir, vault.System(), microsoft.Client{Open: browser.OpenURL, Returned: app.returnFromBrowser})
+	}
+	app.service = launcher.NewWithAccounts(root, manager, storageErr)
 	err = wails.Run(desktop(app))
 	app.close()
 	app.service.Wait()

@@ -6,6 +6,7 @@ import {setupCatalog} from "./components/catalog.js";
 import {setupJava, memoryLimit} from "./components/java.js";
 import {setupLibrary} from "./components/library.js";
 import {display} from "./components/progress.js";
+import {setupAccounts} from "./components/accounts.js";
 
 async function init() {
   const api = desktop();
@@ -14,6 +15,7 @@ async function init() {
   const catalog = setupCatalog(api, store);
   const refresh = setupLibrary(api, store, catalog.choose, runGame);
   setupJava(api, store);
+  setupAccounts(api, store);
 
   store.subscribe((state, previous) => {
     const job = state.job;
@@ -25,14 +27,17 @@ async function init() {
   });
 
   const unsubscribe = api.onStatus(store.receive);
+  const offAccounts = api.onAccounts(store.receiveAccounts);
   window.addEventListener("pagehide", unsubscribe, {once: true});
+  window.addEventListener("pagehide", offAccounts, {once: true});
   $("quit").onclick = () => {
     store.update({closing: true});
     api.quit();
   };
 
-  const {Settings: settings, Status: snapshot} = await api.initial();
+  const {Settings: settings, Status: snapshot, Accounts: accounts} = await api.initial();
   if (store.state.closing) return;
+  store.receiveAccounts(accounts);
   store.receive(snapshot);
   const job = store.state.job;
   $("build").textContent = "v" + settings.Version;

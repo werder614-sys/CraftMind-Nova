@@ -2,6 +2,7 @@ import {$, numbers, loaders, feedback} from "../view.js";
 
 const mib = new Intl.NumberFormat("ru-RU", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const phases = {
+  account: "Проверяем лицензию и профиль…",
   preparing: "Получаем метаданные…", checking: "Проверяем кэш…",
   downloading: "Загружаем файлы…", installing: "Сохраняем сборку…",
   processing: "Работает установщик загрузчика…", java: "Проверяем Java…",

@@ -71,3 +71,46 @@ test("missing Wails runtime and rejected promises surface readable errors", () =
   assert.equal(message(new Error("Сбой")), "Сбой");
   assert.ok(message(null));
 });
+
+import {playerRequest, selected} from "../frontend/store.js";
+import {licenseText} from "../frontend/components/accounts.js";
+
+test("account events cannot roll back a newer selection or supply player credentials", () => {
+  const store = createStore();
+  const a = {Profile: {Name: "Example", UUID: "profile-a"}, SignedIn: true, License: "subscription"};
+  store.update({ready: true});
+  store.receiveAccounts({Revision: 1, Busy: true, View: {Active: "", Accounts: []}});
+  assert.equal(locked(store.state), true);
+  store.receiveAccounts({Revision: 3, Busy: false, View: {Active: a.Profile.UUID, Accounts: [a]}});
+  store.receiveAccounts({Revision: 2, Busy: true, View: {Active: "", Accounts: []}});
+  assert.equal(locked(store.state), false);
+  assert.equal(selected(store.state), a);
+  assert.deepEqual(playerRequest(store.state, "Ignored"), {AccountID: "profile-a", Nickname: ""});
+  assert.equal(licenseText(a, true), "Доступ по подписке");
+  assert.equal(licenseText(a, false), "Лицензия не проверена");
+  for (const bad of [{...a, SignedIn: false}, {...a, License: "missing"}]) {
+    const view = {Accounts: [bad], Active: "profile-a"};
+    assert.equal(playerRequest({accounts: {View: view}}, "Sample"), null);
+  }
+  store.receiveAccounts({Revision: 4, Busy: false, View: {Active: "", Accounts: [a]}});
+  assert.deepEqual(playerRequest(store.state, "Sample"), {AccountID: "", Nickname: "Sample"});
+});
+
+test("desktop account bindings expose local IDs only", () => {
+  const calls = [];
+  const App = {};
+  for (const name of ["SignIn", "RefreshAccount", "SignOut", "SelectAccount", "RemoveAccount", "CancelAccount"]) {
+    App[name] = (...args) => calls.push([name, ...args]);
+  }
+  const api = desktop({go: {main: {App}}, runtime: {EventsOn: event => calls.push([event])}});
+  api.onAccounts(() => {});
+  api.signIn("");
+  api.selectAccount("a");
+  api.refreshAccount("a");
+  api.signOut("a");
+  api.signIn("a");
+  api.cancelAccount(5);
+  api.removeAccount("a");
+  assert.deepEqual(calls, [["nova:accounts"], ["SignIn", ""], ["SelectAccount", "a"], ["RefreshAccount", "a"],
+    ["SignOut", "a"], ["SignIn", "a"], ["CancelAccount", 5], ["RemoveAccount", "a"]]);
+});

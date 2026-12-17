@@ -21,6 +21,13 @@ func TestHelperProcess(t *testing.T) {
 	fmt.Fprintln(os.Stderr, "diagnostic from stderr")
 	fmt.Print("Authorization: Bearer never-show\n")
 	switch os.Args[len(os.Args)-1] {
+	case "credential":
+		if os.Args[len(os.Args)-4] != "--accessToken" || os.Args[len(os.Args)-3] != "opaque-unit-value" {
+			os.Exit(9)
+		}
+		fmt.Println("child received credential")
+		fmt.Println(os.Args[len(os.Args)-3])
+		fmt.Fprintln(os.Stderr, "unlabelled value "+os.Args[len(os.Args)-3])
 	case "crash":
 		if err := os.WriteFile("crash-reports/crash-new.txt", []byte("detail"), 0600); err != nil {
 			os.Exit(5)

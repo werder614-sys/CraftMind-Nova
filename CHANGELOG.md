@@ -2,7 +2,19 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Privacy](PRIVACY.md)
 
-## Unreleased · Wails desktop preview
+## [v0.4.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.4.0) · Microsoft accounts · 2026-12-17
+
+[Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/CraftMind-Nova.exe) · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/CraftMind-Nova-linux-x64) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/SHA256SUMS.txt)
+
+- Sign in through Microsoft's system-browser flow with PKCE and a short-lived loopback callback. Check Xbox Live, XSTS, Java Edition rights and the current Minecraft profile before signed-in launch.
+- Switch between saved accounts, refresh a profile and skin, sign in again, sign out or remove a local account. Render the head with its transparent outer layer locally. Keep the demo as a separate choice.
+- Store refresh credentials in Windows Credential Manager or Linux Secret Service. Keep tokens out of public Wails events, the local profile index, JVM response files and launcher logs.
+- Prepare Microsoft session arguments for Vanilla, Fabric, Forge, NeoForge and Quilt while keeping existing installations and settings. Check current rights even on a cache hit.
+- Test both native WebViews, the system stores and packaged applications. The Linux Fabric demo reached its menu and exited normally. Provider tests use simulated replies. Real personal sign-in, a licensed game session and multiplayer await [manual verification](docs/AUTHENTICATION.md#manual-acceptance).
+
+## [v0.3.1](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.1) · Wails desktop · 2026-12-16
+
+[Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova.exe) · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/CraftMind-Nova-linux-x64) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.1/SHA256SUMS.txt)
 
 - Open the existing Russian interface in a native Wails window. Embed its modules and styles, remove the browser launcher, the `-no-browser` option, local HTTP routes and status polling.
 - Use typed bindings for actions and queries. Publish ordered progress and console snapshots through Wails events. Keep the installer, Java manager, launch engine, CLI and existing data directories.
@@ -10,7 +22,7 @@
 - Build with Go 1.26 or newer. Windows now requires WebView2 Runtime. Linux uses GTK 3 and WebKitGTK 4.1.
 - Exercise the native window with in-memory metadata in CI. Check the packaged executable for embedded resources, a visible window, clean shutdown and absence of a launcher TCP listener.
 
-Microsoft sign-in is still pending. This change keeps the existing demo flow. See [desktop architecture and checks](docs/DESKTOP.md).
+This release retained the existing demo flow. Microsoft sign-in arrived in v0.4.0. See [desktop architecture and checks](docs/DESKTOP.md).
 
 ## [v0.3.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) · Launch Engine · 2026-12-15
 

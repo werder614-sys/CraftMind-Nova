@@ -20,14 +20,15 @@ func FormatError(err error) any {
 func userError(err error) string {
 	var network *url.Error
 	var file *os.PathError
+	var problem auth.Problem
 	msg := err.Error()
 	switch {
 	case errors.Is(err, context.Canceled):
 		return "Операция отменена."
 	case errors.Is(err, auth.ErrNickname):
 		return "Введите ник из 3–16 латинских букв, цифр или знаков подчёркивания."
-	case errors.Is(err, auth.ErrApprovalPending):
-		return "Вход Microsoft пока недоступен. Заявка на доступ к Minecraft Services рассматривается."
+	case errors.As(err, &problem):
+		return accountError(problem)
 	case errors.Is(err, context.DeadlineExceeded):
 		return "Истекло время ожидания. Проверьте подключение и повторите попытку."
 	case errors.As(err, &network):

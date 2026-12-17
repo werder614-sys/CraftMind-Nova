@@ -2,32 +2,42 @@
 
 **English** · [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md)
 
-An independent launcher for **Minecraft: Java Edition**. Create isolated instances, prepare the required Java runtime and launch Minecraft's built-in demo. The longer-term goal is to [choose mods first](ROADMAP.md#build-a-pack-from-the-players-mod-list) and find a compatible game version and loader from that list.
+An independent launcher for **Minecraft: Java Edition**. Create separate instances, prepare Java and choose a Microsoft account or Minecraft's built-in demo. The longer-term goal is to [choose mods first](ROADMAP.md#build-a-pack-from-the-players-mod-list) and find a compatible game version and loader from that list.
 
-**[Wails builds and checks](https://github.com/werder614-sys/CraftMind-Nova/actions/workflows/verify.yml)** · [Latest public release](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [Desktop architecture](docs/DESKTOP.md)
+**[Download for Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/CraftMind-Nova.exe)** · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/CraftMind-Nova-linux-x64) · [Latest release](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/SHA256SUMS.txt) · [Desktop architecture](docs/DESKTOP.md)
 
-> **Desktop preview · 0.3.0-wails**
-> This branch opens a standalone Wails window. The [v0.3.0 release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.0) is the earlier browser-based checkpoint. Its [Windows EXE](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.3.0/CraftMind-Nova.exe) is still available.
+> **[v0.4.0 · Microsoft accounts](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.4.0)** adds browser sign-in, Java Edition access checks, local profile icons and account switching to the Wails desktop app. To keep your existing installations, select the same data folder.
 >
-> Microsoft sign-in is pending API approval. A local nickname selects the built-in demo. It grants no full game session or multiplayer access.
+> **Verification status** · Provider responses were simulated in automated tests. The live sign-in, licensed game session and multiplayer still need an [owner test](docs/AUTHENTICATION.md#manual-acceptance). The earlier [v0.3.1 desktop release](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.3.1) remains available.
 
 ## Install and run
 
-1. **Windows x64** · Choose a successful Wails build in [GitHub Actions](https://github.com/werder614-sys/CraftMind-Nova/actions/workflows/verify.yml) for the desired commit. Sign in to GitHub, download `CRAFTMIND-nova-windows-x64` under **Artifacts** and extract the ZIP. CI stores artifacts for 30 days. The portable, unsigned **CraftMind-Nova.exe** contains the interface and icons. `craftmind-cli.exe` is optional. Compare the executable's SHA-256 with `SHA256SUMS.txt`.
+1. **Windows x64** · Download [CraftMind-Nova.exe](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/CraftMind-Nova.exe) to a writable folder. This unsigned portable file contains the interface and icons. The command-line tool is optional. You can compare the executable's SHA-256 with [SHA256SUMS.txt](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/SHA256SUMS.txt).
 2. Open **CraftMind-Nova.exe**. Windows requires the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), usually installed on current Windows systems. If it is missing, install or update the Evergreen Runtime before starting the launcher. Nova runs as a standard user. The desktop window needs no separate browser, local HTTP listener or Node.js.
 3. Choose a writable **Папка данных** (data folder). For an existing installation, select the folder containing `instances`, `assets` and `versions`. For a first install, keep **Nova Test**, Minecraft **1.21.1**, Fabric **0.16.10**, Fabric API and Sodium, then choose **Установить сборку**. Wait for **Файлы установлены**.
-4. In **Мои сборки**, enter an offline nickname of 3–16 ASCII letters, digits or underscores. The default heap is up to 4,096 MiB, limited by available memory. Leave the Java path blank to detect or download Java, or specify the trusted Java home or executable in the Java section.
-5. Choose **Проверить** to prepare the instance without starting Minecraft, or **Играть** to launch the demo. These actions read the saved instance. The form on the left installs files or checks an existing installation for missing downloads.
+4. Choose **Войти через Microsoft** and finish in the system browser. Nova brings its window back, checks Xbox access and Java Edition entitlements, then shows your Minecraft name, head and access status. If you prefer the built-in demo, choose **Деморежим** and enter 3–16 ASCII letters, digits or underscores.
+5. In **Мои сборки**, choose **Проверить** to prepare without starting Minecraft or **Играть** to launch with the selected profile. Both actions check signed-in access online. Leave Java blank for automatic setup or select a trusted executable. The default heap is up to 4,096 MiB, limited by available memory.
 6. **Журнал и игровая консоль** shows progress, console output and the exit code. Save the world before using **Остановить игру**. After confirmation this action requests a clean shutdown and can terminate an unresponsive game after 15 seconds.
 7. Close the window or choose **Завершить** to leave Nova. This cancels unfinished preparation and downloads. Once launch has started, Minecraft stays open. Nova keeps a background process to drain output, finish the log and clean up temporary native libraries after Java exits. A new window cannot reconnect to this session. Close the game normally before modifying its instance.
 
 The first setup requires internet access. Installation and catalog refreshes contact providers. A prepared instance can reuse verified files without a fresh catalog lookup on Play. The game, loaders and mods may make independent network requests.
 
-On **Linux x64**, install GTK 3 and WebKitGTK 4.1, extract `CRAFTMIND-nova-linux-x64` and give `CraftMind-Nova-linux-x64` execute permission. Use a graphical session with a compatible OpenGL driver for Minecraft.
+On **Linux x64**, install GTK 3 and WebKitGTK 4.1, enable a Secret Service keyring for sign-in, download [CraftMind-Nova-linux-x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.4.0/CraftMind-Nova-linux-x64) and give it execute permission. Use a graphical session with a compatible OpenGL driver for Minecraft.
+
+## Microsoft accounts
+
+Use a personal Microsoft account with Java Edition access and a Minecraft profile. Enter credentials only on Microsoft's site. Sign-in needs a system browser, a temporary localhost callback and access to Windows Credential Manager or an unlocked Secret Service keyring on Linux. The launcher has no client secret and never asks for your password.
+
+- **Добавить Microsoft-аккаунт** adds another profile. Select a saved name to switch. Nova restores the active account on startup and renews expiring sessions when needed.
+- **Обновить профиль** checks the license again and reloads the name, skin, model and active cape. **Войти снова** requires the same Minecraft UUID.
+- **Выйти** removes the saved credential on this device. **Удалить** also clears the local profile and icon after confirmation. Worlds stay in the game folder. Neither command signs the browser out of Microsoft.
+- On a shared computer, close Minecraft, remove each account and sign out in the browser before leaving. See [privacy](PRIVACY.md) and [troubleshooting](docs/AUTHENTICATION.md#troubleshooting).
 
 ## Tested game configurations
 
-The earlier **v0.3.0** launch engine reached the demo menu on Linux x64 with Java **21.0.13.1** for each configuration below. The Wails migration reused those five installations through the new **Check** binding without downloading files or changing instance records. A separate Linux test invoked **Play** for Nova Test, called the window close handlers after Fabric became active, then observed the Minecraft demo menu and a normal exit with code 0.
+For **v0.4.0**, we prepared the following five existing Minecraft **1.21.1** installations on Linux x64 with Java **21.0.13.1**. We checked the demo preparation path and inspected signed-in launch arguments with synthetic data. No files were downloaded and no instance record changed. The synthetic sessions were never used to start Minecraft.
+
+The v0.3.0 engine reached the Linux demo menu for each configuration. In v0.4.0 we also ran **Nova Test** in the built-in demo through the Go Play binding. After the window close handlers ran, Fabric remained active, Minecraft reached the demo menu, exited normally with code 0 and Nova removed its temporary native libraries.
 
 | Configuration | Version | Source and installation |
 | --- | --- | --- |
@@ -51,10 +61,14 @@ Wails v2.17.3 hosts the embedded HTML, CSS and JavaScript. The frontend calls ty
 | [install](install) | Provider catalogs, instance records, inherited profiles, loader installers, bounded downloads, hash checks, atomic writes and cache repair |
 | [internal/javaruntime](internal/javaruntime) | Probe local Java and manual paths, validate the required major version and architecture. The installer provisions matching Mojang runtimes on Windows and Linux x64 |
 | [internal/launch](internal/launch) | Platform rules, classpath, native libraries, JVM and game arguments, heap limits, working directory, process shutdown, exit codes and new crash reports |
-| [internal/auth](internal/auth) · [internal/logsafe](internal/logsafe) | Local demo identity, future account interfaces and filtering of launcher logs |
+| [internal/auth](internal/auth) | Microsoft authorization code flow with PKCE, Xbox Live, XSTS, Minecraft Services, entitlements, Java profiles and demo identities |
+| [internal/accounts](internal/accounts) · [internal/vault](internal/vault) | Selected profile, session renewal, OS credential storage and sign-out |
+| [internal/skin](internal/skin) · [internal/logsafe](internal/logsafe) | Local face and overlay rendering, pixel scaling and filtered launcher output |
 | [core](core) · [cmd/craftmind](cmd/craftmind) | Command-line Modrinth search, file installation and ranking of declared game and loader targets |
 
 Windows reuses `C:\Craftmind\NovaData` when present. Otherwise it defaults to `%LOCALAPPDATA%\Craftmind\NovaData`. Linux defaults to `~/Craftmind/NovaData`. Shared downloads live in `assets/`, `libraries/`, `versions/`, `runtimes/` and `cache/`. Each `instances/<name>/` has its own mods, saves, config, resource packs, logs and crash reports. Back up existing worlds and settings before upgrading. Keep manually changed mod jars safe when resolving an installer conflict.
+
+Nova stores profile metadata separately from the game data. Only the system vault stores a refresh credential. The launch engine uses a short-lived Minecraft token in Java's process arguments. Use trusted Java runtimes and mods. See [authentication architecture](docs/AUTHENTICATION.md) for storage paths and security boundaries.
 
 ## Build and test
 
@@ -88,14 +102,14 @@ CGO_ENABLED=1 go build -mod=readonly -trimpath -buildvcs=false -tags desktop,pro
 ./CraftMind-Nova-linux-x64
 ```
 
-[GitHub Actions](.github/workflows/verify.yml) runs Go and JavaScript tests, drives an isolated Wails window using fixture metadata, then starts each packaged GUI and checks for a native window, no launcher TCP listener and a clean close. Linux also runs the Go race detector. See [native test instructions](docs/DESKTOP.md#testing).
+[GitHub Actions](.github/workflows/verify.yml) runs Go and JavaScript tests, checks each OS credential store with a disposable entry, drives an isolated Wails window with mock accounts and installer data, then starts each packaged GUI and checks for a native window, no launcher TCP listener and a clean close. Linux also runs the Go race detector. See [native test instructions](docs/DESKTOP.md#testing).
 
 The optional CLI accepts `search sodium`, `versions sodium`, `catalog`, `demo ROOT`, `install ROOT MC` and `loader ROOT MC LOADER VERSION`. Its `demo` command downloads sample files. Pipe [demo.json](demo.json) to the CLI without arguments to try the target analyzer.
 
 ## Known limitations and future work
 
-- Live Microsoft OAuth, Xbox Live, XSTS, Minecraft Services, entitlement checks, profile retrieval and secure refresh-token storage remain pending. Only the built-in demo is available.
-- A complete Windows game session and the full sequence from a click inside Wails to the real game menu remain unverified. The native UI and the real Fabric session were tested separately.
+- Live owner sign-in, a paid or subscription account, licensed server access and a complete Windows game session remain unverified. Family settings, server rules and game compatibility can still limit multiplayer.
+- Signed-in preparation requires a current entitlement and Java profile. A cached name or a local demo nickname grants no online privileges. Nova does not renew a running game's session. Restart the game to use a renewed session.
 - Legacy profiles, unfamiliar JVM options and unsupported installer formats can be rejected. The loader catalog is broader than the test matrix. Java download support targets x64 Windows and Linux.
 - The mods-first builder, recursive dependency solver, pack import/export and CurseForge integration are [planned](ROADMAP.md). The CLI analyzer evaluates declared targets only.
 

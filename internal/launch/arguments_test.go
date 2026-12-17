@@ -98,7 +98,7 @@ func TestUntrustedArguments(t *testing.T) {
 		t.Fatal("invalid option")
 	}
 	for _, bad := range [][]string{{"--demo", "--demo"}, {"--accessToken", "test"}, {"--server", "other"}, {"--gameDir", "../"}} {
-		if validateGame(bad) == nil {
+		if validateGame(bad, true) == nil {
 			t.Fatal(bad)
 		}
 	}

@@ -1,5 +1,5 @@
 import {message} from "../bridge.js";
-import {locked} from "../store.js";
+import {locked, playerRequest} from "../store.js";
 import {$, feedback, numbers, values} from "../view.js";
 
 export function setupActions(api, store) {
@@ -38,7 +38,12 @@ export function setupActions(api, store) {
 
   return function runGame(item, check) {
     if (locked(store.state) || store.state.libraryRoot !== values().Root) return;
-    if (!$("nickname").checkValidity()) {
+    const identity = playerRequest(store.state, $("nickname").value);
+    if (!identity) {
+      feedback("playError", "Войдите в аккаунт и обновите сведения о лицензии.", true);
+      return;
+    }
+    if (!identity.AccountID && !$("nickname").checkValidity()) {
       feedback("playError", "Введите от 3 до 16 латинских букв, цифр или знаков подчёркивания.", true);
       $("nickname").focus();
       return;
@@ -50,7 +55,7 @@ export function setupActions(api, store) {
     }
     const {Root, JavaPath} = values();
     const request = {
-      Root, Name: item.Name, JavaPath, Nickname: $("nickname").value, MemoryMiB: $("memory").valueAsNumber
+      Root, Name: item.Name, JavaPath, ...identity, MemoryMiB: $("memory").valueAsNumber
     };
     return start(() => check ? api.check(request) : api.play(request), "playError");
   };

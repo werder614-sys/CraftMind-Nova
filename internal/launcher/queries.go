@@ -41,7 +41,7 @@ type JavaOptions struct {
 }
 
 func (a *Service) Settings() Settings {
-	return Settings{Root: a.root, Version: install.Version + "-wails", Memory: launch.Budget(), Microsoft: "pending"}
+	return Settings{Root: a.root, Version: install.Version, Memory: launch.Budget(), Microsoft: "enabled"}
 }
 
 // Wails runs bindings asynchronously. Give each read its own deadline and

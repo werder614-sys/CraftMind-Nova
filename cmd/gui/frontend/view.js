@@ -1,4 +1,4 @@
-import {locked} from "./store.js";
+import {locked, playerRequest} from "./store.js";
 
 export const $ = id => document.getElementById(id);
 export const numbers = new Intl.NumberFormat("ru-RU");
@@ -31,7 +31,9 @@ export function controls(state) {
     !r.Name || !r.Root || !r.MC || (r.Loader !== "vanilla" && !r.Version);
   $("action").textContent = state.instances.some(i => i.Name === r.Name) ? "Проверить и дозагрузить" : "Установить сборку";
   $("cancel").disabled = state.interrupting || state.job?.Canceling || state.job?.Overall.Phase === "starting";
+  const blocked = !playerRequest(state, "");
   for (const button of $("instances").querySelectorAll("button")) {
-    button.disabled = disabled || state.libraryRoot !== r.Root || button.dataset.invalid === "true";
+    button.disabled = disabled || state.libraryRoot !== r.Root || button.dataset.invalid === "true" ||
+      (blocked && Boolean(button.closest(".game-actions")));
   }
 }

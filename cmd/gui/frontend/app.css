@@ -63,9 +63,26 @@ input:enabled:hover, select:enabled:hover { border-color: #62839c; }
 .hint, .feedback, .error, .counts, #path { font-size: 13px; color: var(--muted); margin-top: 7px; overflow-wrap: anywhere; }
 .error, .feedback:not(:empty) { margin-top: 12px; }
 .error:empty, .feedback:empty, #path:empty { display: none; }
-.error { color: var(--danger); }
+.error, .feedback[data-state="error"], .hint[data-state="error"] { color: var(--danger); }
 .primary { width: 100%; min-height: 46px; color: #061822; margin-top: 22px; background: var(--accent); font-weight: 680; gap: 10px; }
 .primary:enabled:hover { background: #98e9ff; }
+.accounts { margin-bottom: 20px; padding: 14px 22px; }
+.account-row, .account-actions, .account-feedback, #confirmRemove {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px;
+}
+.head { display: grid; place-items: center; width: 44px; height: 44px; background: var(--field); border-radius: 8px; overflow: hidden; }
+.head svg { width: 23px; height: 23px; color: var(--muted); }
+.head img { image-rendering: pixelated; }
+.account-info { flex: 1; min-width: 190px; }
+#account { font-weight: 650; height: 30px; max-width: 245px; border: 0; padding: 0 5px 0 0; background: var(--panel); }
+#license { margin-top: 1px; }
+.account-feedback { justify-content: space-between; }
+.account-feedback p { flex: 1; }
+#confirmRemove { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 14px; }
+#removeQuestion { flex: 1; min-width: 190px; }
+.account-actions { gap: 4px 15px; }
+#signIn { white-space: normal; }
+#player { color: var(--muted); }
 .summary { margin-top: 15px; }
 #status { font-size: 15px; font-weight: 550; overflow-wrap: anywhere; }
 #percent { font-size: 30px; letter-spacing: -1px; line-height: 1.1; color: var(--accent); }
@@ -105,6 +122,7 @@ pre { margin-top: 12px; line-height: 1.6; font-size: 12px; color: #cadbe9; white
 .instance [data-state] { font-size: 12px; display: block; margin-top: 3px; }
 [data-state="installed"], [data-state="ready"], [data-state="exited"] { color: var(--ok); }
 @media (max-width: 880px) {
+  .account-actions { width: 100%; }
   .wrap { width: min(610px, 92%); }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 15px; }
   .side { gap: 15px; }
