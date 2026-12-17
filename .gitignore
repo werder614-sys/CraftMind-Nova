@@ -55,8 +55,10 @@ go.work.sum
 /gui
 
 # Local account data and environment overrides
-/accounts.json
-/tokens.json
+accounts.json
+.accounts-*
+.accounts.lock
+tokens.json
 .env.*
 !.env.example
 

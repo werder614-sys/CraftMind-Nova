@@ -298,3 +298,44 @@ func TestStaleWindowsAndCorruptStorage(t *testing.T) {
 		t.Fatal("corrupt index", err)
 	}
 }
+
+func TestConcurrentWindowCannotRotateOrResurrectSignedOutAccount(t *testing.T) {
+	ctx := t.Context()
+	f := mock(t)
+	first := f.open()
+	if err := first.SignIn(ctx, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	second := f.open()
+	// Force the competing window into each critical phase while the
+	// refresh is in progress. The profile metadata is still identical.
+	old := f.vault.secrets[alice]
+	seen := false
+	err := first.Refresh(ctx, alice, func(stage string) {
+		if stage != "renew" {
+			return
+		}
+		seen = true
+		if err := second.Refresh(ctx, alice, nil); err != auth.ErrAccountBusy {
+			t.Fatal("overlapping token rotation", err)
+		}
+		if err := second.SignOut(ctx, alice, false); err != auth.ErrAccountBusy {
+			t.Fatal("concurrent deletion", err)
+		}
+		if err := second.Select(ctx, "", nil); err != auth.ErrAccountBusy {
+			t.Fatal("concurrent selection", err)
+		}
+	})
+	if err != nil || !seen || f.renewals != 1 || old == f.vault.secrets[alice] {
+		t.Fatal("rotation", err)
+	}
+	if err := second.SignOut(ctx, alice, false); err != nil {
+		t.Fatal("lock not released", err)
+	}
+	if _, err := first.Identity(ctx, alice); err != auth.ErrConflict || first.Snapshot().Verified {
+		t.Fatal("stale window after sign-out", err)
+	}
+	if len(f.vault.secrets) != 0 || f.open().Snapshot().Accounts[0].SignedIn {
+		t.Fatal("credential restored after sign-out")
+	}
+}

@@ -4,6 +4,7 @@ package accounts
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -57,6 +58,35 @@ func Directory() (string, error) {
 type store struct {
 	dir   string
 	stamp [32]byte
+}
+
+// Rotation can change a credential without changing accounts.json. Serialize
+// vault and metadata transactions across launcher processes, including when
+// both have identical snapshots. Never unlink the lock file while in use.
+func (s *store) begin(ctx context.Context) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if os.MkdirAll(s.dir, 0700) != nil {
+		return nil, auth.ErrStorage
+	}
+	f, err := os.OpenFile(filepath.Join(s.dir, ".accounts.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, auth.ErrStorage
+	}
+	if err := lockIndex(f); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	done := func() {
+		unlockIndex(f)
+		_ = f.Close()
+	}
+	if err := s.current(); err != nil {
+		done()
+		return nil, err
+	}
+	return done, nil
 }
 
 func (s *store) read() ([]byte, error) {

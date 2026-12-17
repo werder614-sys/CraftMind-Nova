@@ -36,6 +36,8 @@ The indicator reflects the latest check. **Проверить** and **Играт
 | Wails bindings and `nova:accounts` | Display metadata, operation IDs, ordered progress, results and fixed errors. Account commands use only a local UUID or operation ID. No token or arbitrary browser URL comes from the UI. |
 | Java process | A verified name, UUID and Minecraft access token, plus `msa`, the client ID and XUID when requested by the manifest. Signed-in launches use the same Vanilla, Fabric, Quilt, Forge and NeoForge preparation code as the demo. |
 
+An empty `.accounts.lock` file beside the index coordinates credential rotation and profile changes across launcher windows. The operating system releases the lock when the operation ends or the process exits. No lock is held while waiting for the browser. An outdated window must reload after another window signs out.
+
 [The renderer](../internal/skin) accepts Minecraft texture URLs, upgrades HTTP to HTTPS and downloads original PNGs without credentials. It composites the 8×8 face at (8, 8) and the hat at (40, 8) using alpha, then scales to 64×64 with nearest-neighbor sampling. It reuses a matching cached icon. If the texture is unavailable, it tries Mojang's standard Steve or Alex skin. A local placeholder remains when both the cache and the texture service are unavailable.
 
 [The launch engine](../internal/launch) inserts the Minecraft token into the process argument array only at start. A Windows response file can contain JVM and classpath arguments only. The launcher filters console and log output, discards oversized lines and suppresses HotSpot's raw fatal-error file for signed-in sessions. Java, same-user process inspection tools, mods and third-party crash reporters may still see process arguments. Trust your runtime, mods and computer. Never publish raw game logs or process listings.
@@ -51,7 +53,7 @@ The indicator reflects the latest check. **Проверить** and **Играт
 | Expired or revoked consent | Choose **Войти снова**. Select the original account. To use a different UUID, add another account. |
 | Secure storage unavailable | Check Credential Manager on Windows. On Linux, start a graphical session with D-Bus and unlock the default Secret Service collection. |
 | Service unavailable | Check connectivity and retry later. A failed online check cannot authorize play. |
-| Two windows report changed accounts | Close the stale window and reopen Nova to load the most recent selection. |
+| Accounts busy in another window | Wait for the operation to finish and retry. If Nova reports that the selection changed, reopen the stale window. |
 
 **Выйти** removes the local credential while keeping the profile. **Удалить** also removes its local metadata and icon. Neither changes your worlds, Microsoft permissions or browser cookies. See the [shared-computer checklist](../PRIVACY.md#shared-computers-and-public-reports).
 

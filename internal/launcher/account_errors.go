@@ -46,6 +46,8 @@ func accountError(code auth.Problem) string {
 		return "Не удалось прочитать или сохранить профили. Проверьте папку настроек Craftmind/Nova и права на запись."
 	case auth.ErrConflict:
 		return "Список аккаунтов изменился в другом окне. Перезапустите лаунчер."
+	case auth.ErrAccountBusy:
+		return "Другое окно работает с аккаунтами. Дождитесь завершения операции и повторите попытку."
 	default:
 		return "Не удалось войти в Microsoft. Повторите вход."
 	}

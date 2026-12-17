@@ -62,10 +62,19 @@ func (p Progress) stage(s string) {
 
 func (m *Manager) persist(next State) error {
 	if err := m.disk.save(next); err != nil {
+		m.session = minecraft.Session{}
 		return err
 	}
 	m.state = next
 	return nil
+}
+
+func (m *Manager) begin(ctx context.Context) (func(), error) {
+	done, err := m.disk.begin(ctx)
+	if err != nil {
+		m.session = minecraft.Session{}
+	}
+	return done, err
 }
 
 func (m *Manager) Select(ctx context.Context, id string, notify Progress) error {
@@ -78,6 +87,11 @@ func (m *Manager) Select(ctx context.Context, id string, notify Progress) error 
 	if id != "" && idx < 0 {
 		return auth.ErrAccountMismatch
 	}
+	done, err := m.begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	next := m.state.clone()
 	next.Active = id
 	if err := m.persist(next); err != nil {
@@ -87,7 +101,7 @@ func (m *Manager) Select(ctx context.Context, id string, notify Progress) error 
 	if id == "" || !m.state.Accounts[idx].SignedIn {
 		return nil
 	}
-	_, err := m.verify(ctx, id, false, notify)
+	_, err = m.verify(ctx, id, false, notify)
 	return err
 }
 
@@ -100,6 +114,7 @@ func (m *Manager) SignIn(ctx context.Context, expected string, notify Progress) 
 		return auth.ErrAccountMismatch
 	}
 	if err := m.disk.current(); err != nil {
+		m.session = minecraft.Session{}
 		return err
 	}
 	notify.stage("browser")
@@ -116,9 +131,12 @@ func (m *Manager) SignIn(ctx context.Context, expected string, notify Progress) 
 		return err
 	}
 	id := account.Profile.UUID
-	if err := m.disk.current(); err != nil {
+	// Never hold a cross-process lock while waiting for browser consent.
+	done, err := m.begin(ctx)
+	if err != nil {
 		return err
 	}
+	defer done()
 	notify.stage("saving")
 	if err = m.vault.Save(ctx, id, grant.Refresh); err != nil {
 		return err
@@ -211,18 +229,25 @@ func (m *Manager) renew(ctx context.Context, id string, notify Progress) (minecr
 }
 
 func (m *Manager) Refresh(ctx context.Context, id string, notify Progress) error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	_, err := m.verify(ctx, id, true, notify)
+	_, err := m.verifySelected(ctx, id, true, notify)
 	return err
 }
 
 // Identity rechecks ownership and the live Java profile on every launch.
 // A saved account, a screenshot, or stale cached data cannot enable play.
 func (m *Manager) Identity(ctx context.Context, id string) (auth.Identity, error) {
+	return m.verifySelected(ctx, id, false, nil)
+}
+
+func (m *Manager) verifySelected(ctx context.Context, id string, force bool, notify Progress) (auth.Identity, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.verify(ctx, id, false, nil)
+	done, err := m.begin(ctx)
+	if err != nil {
+		return auth.Identity{}, err
+	}
+	defer done()
+	return m.verify(ctx, id, force, notify)
 }
 
 func (m *Manager) verify(ctx context.Context, id string, force bool, notify Progress) (auth.Identity, error) {
@@ -282,6 +307,11 @@ func (m *Manager) verify(ctx context.Context, id string, force bool, notify Prog
 func (m *Manager) SignOut(ctx context.Context, id string, remove bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	done, err := m.begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer done()
 	return m.forget(ctx, id, remove)
 }
 func (m *Manager) forget(ctx context.Context, id string, remove bool) error {

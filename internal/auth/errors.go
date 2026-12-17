@@ -30,4 +30,5 @@ const (
 	ErrVault           Problem = "secure_storage_unavailable"
 	ErrStorage         Problem = "account_storage_unavailable"
 	ErrConflict        Problem = "accounts_changed"
+	ErrAccountBusy     Problem = "accounts_busy"
 )
