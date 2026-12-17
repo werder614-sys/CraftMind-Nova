@@ -201,3 +201,20 @@ pre { margin-top: 12px; line-height: 1.6; font-size: 12px; color: #cadbe9; white
 .wish small { font-size: 11px; }
 .wish select { height: 30px; font-size: 12px; grid-column: 1/-1; padding-left: 5px; }
 @media (max-width: 1030px) { #baskets { grid-template-columns: repeat(auto-fit,minmax(165px,1fr)); } }
+
+#builder { width: min(940px,95vw); }
+.build-tools, .decisions, .verdict-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.build-tools { align-items: flex-end; }
+.build-tools label { flex: 1; min-width: 115px; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.build-tools select { height: 38px; margin-top: 6px; }
+.verdict { padding: 14px 0; border-top: 1px solid var(--line); margin-top: 13px; font-size: 14px; overflow-wrap: anywhere; }
+.verdict .cover { width: 40px; height: 40px; }
+.verdict-head strong { font-size: 16px; }
+.verdict p { margin-top: 7px; color: var(--muted); }
+.verdict .block { color: var(--danger); }
+.verdict .warning { color: #ffd298; }
+.decisions { margin-top: 9px; }
+.decisions select { width: min(240px,100%); font-size: 13px; height: 34px; }
+.decisions button { font-size: 13px; min-height: 34px; }
+.verdict label { display: inline-flex; gap: 6px; margin: 6px 12px 0 0; }
+.target { flex-wrap: wrap; justify-content: flex-end; }

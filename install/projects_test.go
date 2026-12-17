@@ -3,6 +3,7 @@ package install
 import (
 	"archive/zip"
 	"bytes"
+	"craftmind.local/nova/internal/collection"
 	"craftmind.local/nova/internal/content"
 	"os"
 	"path/filepath"
@@ -104,5 +105,23 @@ func TestLocalSelection(t *testing.T) {
 	}
 	if files, _ := os.ReadDir(filepath.Join(dir, "instances", "A")); len(files) != 2 {
 		t.Fatal(files)
+	}
+}
+
+func TestBuilderTarget(t *testing.T) {
+	dir := t.TempDir()
+	if err := CreateProject(dir, "A"); err != nil {
+		t.Fatal(err)
+	}
+	target := collection.Target{MC: "1.21.1", Loader: "fabric", Version: "0.16.10"}
+	if _, err := ProjectTarget(dir, "A", &target); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ProjectTarget(dir, "A", nil); err != nil || got != target {
+		t.Fatal(got, err)
+	}
+	target.Version = "../bad"
+	if _, err := ProjectTarget(dir, "A", &target); err == nil {
+		t.Fatal("invalid version")
 	}
 }

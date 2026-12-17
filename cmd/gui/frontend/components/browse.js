@@ -1,3 +1,4 @@
+import {setupBuilder} from "./builder.js";
 import {baskets} from "./baskets.js";
 import {$, el, feedback, cover, numbers, values, controls} from "../view.js";
 import {message} from "../bridge.js";
@@ -9,11 +10,13 @@ const types = {
   resourcepack: ["ресурспаков", {realistic:"Реализм",simplistic:"Минимализм",themed:"Тематические",gui:"Интерфейс",audio:"Звук"}],
   shader: ["шейдеров", {realistic:"Реализм",cartoon:"Мультяшные",fantasy:"Фэнтези",vanilla:"Vanilla",potato:"Слабые ПК"}]
 };
+const disabledForAnalysis = s => locked(s) || s.savingWish || s.loadingWishes || !s.active;
 const providers = {modrinth:"Modrinth",curseforge:"CurseForge"};
 export const includesItem = (items, item) => items.some(i => i.Source === item.Source && i.ID === item.ID);
 
 export function setupBrowse(api, store, actions) {
   let searched = false;
+  setupBuilder(api, store, actions);
   function categories() {
     const kind = store.state.kind;
     $("query").placeholder = "Поиск " + types[kind][0];
@@ -95,6 +98,8 @@ export function setupBrowse(api, store, actions) {
       (!s.active ? "Создайте или выберите сборку в библиотеке, чтобы сохранять желаемое." :
         list.length ? "Найдено · " + numbers.format(s.total) : "Ничего не найдено. Измените фильтры.")),Boolean(error));
     $("results").replaceChildren();
+    $("analyze").hidden = !wish;
+    $("analyze").disabled = disabledForAnalysis(s);
     baskets(wish ? list : [], s.savingWish || s.loadingWishes || locked(s), i => wishes(i,false,true), i => wishes(i,true));
     for (const item of list) {
       if (wish && item.Kind === "mod") continue;

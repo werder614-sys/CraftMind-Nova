@@ -42,6 +42,7 @@
     <section class="wrap" id="browse" hidden>
       <div class="section-title"><h1 id="browseTitle">Обзор</h1>
         <div class="target"><span id="target"></span>
+          <button id="analyze" class="solid" hidden>Анализ &amp; сборка</button>
           <button id="wishTab" class="quiet"><svg><use href="#heart"/></svg><span id="wishLabel">Желаемое</span> <b id="wishCount">0</b></button>
         </div>
       </div>
@@ -215,6 +216,18 @@
     <p class="hint">Будут загружены игра, загрузчик, обязательные моды и настройки. Устанавливайте только доверенные сборки.</p>
     <p id="packMessage" class="feedback" role="status"></p>
     <button id="installPack" class="primary" disabled>Установить модпак</button>
+  </dialog>
+  <dialog id="builder">
+    <div class="section-title"><h2 id="builderTitle"></h2><button class="close" aria-label="Закрыть">×</button></div>
+    <div class="build-tools">
+      <label>Minecraft<select id="buildMC"></select></label>
+      <label>Загрузчик<select id="buildLoader"></select></label>
+      <label>Версия загрузчика<select id="buildVersion"></select></label>
+      <button id="resolve" class="solid">Анализировать</button>
+      <button id="abortAnalysis" class="danger" hidden>Отменить</button>
+    </div>
+    <p id="buildStatus" class="feedback" role="status"></p>
+    <div id="verdicts"></div>
   </dialog>
 </body>
 </html>
