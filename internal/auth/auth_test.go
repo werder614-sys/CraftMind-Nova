@@ -2,7 +2,10 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -21,17 +24,31 @@ func TestLocalDemo(t *testing.T) {
 	}
 }
 
-func TestMicrosoftUnavailable(t *testing.T) {
-	var provider Provider = Microsoft{}
-	id, err := provider.Identity(t.Context())
-	if !errors.Is(err, ErrApprovalPending) || id != (Identity{}) {
-		t.Fatal(id, err)
-	}
+func TestIdentityBoundary(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	for _, p := range []Provider{provider, Demo{"Nova"}} {
-		if _, err := p.Identity(ctx); !errors.Is(err, context.Canceled) {
-			t.Fatal(err)
+	if _, err := (Demo{"Nova"}).Identity(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	p := Profile{Name: "Example", UUID: "0123456789abcdef0123456789abcdef"}
+	key := Sensitive("unit-test-credential")
+	if _, err := Online(p, Missing, "123", key); !errors.Is(err, ErrLicense) {
+		t.Fatal(err)
+	}
+	if _, err := Online(Profile{}, Subscription, "123", key); !errors.Is(err, ErrProfile) {
+		t.Fatal(err)
+	}
+	if _, err := Online(p, Owned, "", key); !errors.Is(err, ErrSession) {
+		t.Fatal(err)
+	}
+	a, err := Online(p, Owned, "123", key)
+	if err != nil || a.Demo || a.Access() != key.Value() {
+		t.Fatal("identity")
+	}
+	for _, v := range []any{a, key} {
+		b, _ := json.Marshal(v)
+		if strings.Contains(string(b)+fmt.Sprintf("%v %+v %#v", v, v, v), key.Value()) {
+			t.Fatal("secret in diagnostics")
 		}
 	}
 }

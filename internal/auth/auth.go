@@ -11,17 +11,22 @@ import (
 )
 
 var (
-	ErrApprovalPending = errors.New("Microsoft sign-in is unavailable pending Minecraft Services API approval")
-	ErrNickname        = errors.New("use 3 to 16 letters A-Z, digits or underscores for the demo nickname")
-	nickname           = regexp.MustCompile(`^[A-Za-z0-9_]{3,16}$`)
+	ErrNickname = errors.New("use 3 to 16 letters A-Z, digits or underscores for the demo nickname")
+	nickname    = regexp.MustCompile(`^[A-Za-z0-9_]{3,16}$`)
 )
 
-// Identity intentionally contains no credentials. Keep access and refresh
-// tokens out of the web API, instance records, diagnostics and command previews.
+// Only the launch engine may read the game credential. No user-supplied
+// profile, nickname or local account record is evidence of ownership.
 type Identity struct {
 	Name, UUID string
 	Demo       bool
+	XUID       string
+	access     Secret
 }
+
+func (i Identity) String() string   { return "[player]" }
+func (i Identity) GoString() string { return i.String() }
+func (i Identity) Access() string   { return i.access.Value() }
 
 type Provider interface {
 	Identity(context.Context) (Identity, error)
@@ -44,32 +49,65 @@ func (d Demo) Identity(ctx context.Context) (Identity, error) {
 	return Identity{Name: d.Nickname, UUID: hex.EncodeToString(id[:]), Demo: true}, nil
 }
 
-// Microsoft must stay closed until the registered application is approved.
-// In particular, a failed sign-in must never fall back to another identity.
-type Microsoft struct{}
+// ClientID is the public client registration for CRAFTMIND nova.
+const ClientID = "7175dc0e-a018-43c7-b826-89ee86bb0c4f"
 
-func (Microsoft) Identity(ctx context.Context) (Identity, error) {
-	if err := ctx.Err(); err != nil {
-		return Identity{}, err
+// Secret deliberately has no public fields. Neither JSON encoders nor
+// ordinary formatting of an enclosing struct may expose the credential.
+type Secret struct{ raw string }
+
+func Sensitive(s string) Secret               { return Secret{raw: s} }
+func (s Secret) Value() string                { return s.raw }
+func (s Secret) Empty() bool                  { return s.raw == "" }
+func (s Secret) String() string               { return "[redacted]" }
+func (s Secret) GoString() string             { return s.String() }
+func (s Secret) MarshalJSON() ([]byte, error) { return []byte("null"), nil }
+
+type License string
+
+const (
+	Owned        License = "owned"
+	Subscription License = "subscription"
+	Missing      License = "missing"
+)
+
+type Texture struct {
+	URL     string
+	Variant string `json:",omitempty"`
+}
+type Profile struct {
+	UUID, Name string
+	Skin, Cape Texture
+}
+
+var uuid = regexp.MustCompile(`^[0-9a-f]{32}$`)
+var xuid = regexp.MustCompile(`^[1-9][0-9]{0,19}$`)
+
+func ValidUUID(s string) bool { return uuid.MatchString(s) && s != "00000000000000000000000000000000" }
+func ValidXUID(s string) bool { return xuid.MatchString(s) }
+func (p Profile) Valid() bool { return ValidUUID(p.UUID) && nickname.MatchString(p.Name) }
+
+// A caller must obtain a live Minecraft entitlement and the matching Java
+// profile. No Xbox or Microsoft credential is ever passed to the game.
+func Online(p Profile, license License, id string, token Secret) (Identity, error) {
+	if license != Owned && license != Subscription {
+		return Identity{}, ErrLicense
 	}
-	return Identity{}, ErrApprovalPending
+	if !p.Valid() {
+		return Identity{}, ErrProfile
+	}
+	if !ValidXUID(id) || token.Empty() {
+		return Identity{}, ErrSession
+	}
+	return Identity{Name: p.Name, UUID: p.UUID, XUID: id, access: token}, nil
 }
 
-// These boundaries describe the future Microsoft provider. No concrete
-// transport, file-based token store or alternate client registration is used.
-type MicrosoftServices interface {
-	AuthorizePKCE(ctx context.Context) (access, refresh []byte, err error)
-	Refresh(ctx context.Context, refresh []byte) (access, nextRefresh []byte, err error)
-	XboxLive(ctx context.Context, access []byte) (xbox []byte, err error)
-	XSTS(ctx context.Context, xbox []byte) (xsts []byte, userHash string, err error)
-	Minecraft(ctx context.Context, xsts []byte, userHash string) (token []byte, err error)
-	OwnsGame(ctx context.Context, token []byte) (bool, error)
-	Profile(ctx context.Context, token []byte) (name, uuid string, err error)
-}
+type ProviderFunc func(context.Context) (Identity, error)
 
-// CredentialVault is for OS-backed refresh token storage only.
+func (f ProviderFunc) Identity(ctx context.Context) (Identity, error) { return f(ctx) }
+
 type CredentialVault interface {
-	Load(context.Context, string) ([]byte, error)
-	Save(context.Context, string, []byte) error
+	Load(context.Context, string) (Secret, error)
+	Save(context.Context, string, Secret) error
 	Delete(context.Context, string) error
 }

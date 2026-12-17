@@ -164,7 +164,7 @@ func validateGame(args []string) error {
 
 func commandArgs(game install.Game, root, natives string, player auth.Identity, memoryMiB int, host install.Platform) ([]string, int, error) {
 	if !player.Demo {
-		return nil, 0, auth.ErrApprovalPending
+		return nil, 0, auth.ErrSignIn
 	}
 	libs := map[string]bool{}
 	var cp []string

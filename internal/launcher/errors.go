@@ -26,8 +26,8 @@ func userError(err error) string {
 		return "Операция отменена."
 	case errors.Is(err, auth.ErrNickname):
 		return "Введите ник из 3–16 латинских букв, цифр или знаков подчёркивания."
-	case errors.Is(err, auth.ErrApprovalPending):
-		return "Вход Microsoft пока недоступен. Заявка на доступ к Minecraft Services рассматривается."
+	case errors.Is(err, auth.ErrSignIn):
+		return "Не удалось войти в Microsoft. Повторите вход."
 	case errors.Is(err, context.DeadlineExceeded):
 		return "Истекло время ожидания. Проверьте подключение и повторите попытку."
 	case errors.As(err, &network):
