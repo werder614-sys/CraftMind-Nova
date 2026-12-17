@@ -22,6 +22,7 @@ type Instance struct {
 	Name, MC, Loader, Version string
 	Mods                      bool
 	Status                    string
+	Pack                      *PackInfo `json:",omitempty"`
 }
 
 func validateRoot(dir string) error {
@@ -165,8 +166,9 @@ func openRecord(root *os.Root, dir string, r Request) (record, error) {
 		if json.Unmarshal(raw, &old) != nil || json.Unmarshal(raw, &rec.data) != nil || rec.data == nil {
 			return rec, fmt.Errorf("cannot read existing instance.json, choose another name")
 		}
-		if old.Name != r.Name || old.MC != r.MC || old.Loader != r.Loader || old.Version != r.Version ||
-			(rec.data["Mods"] != nil && old.Mods != r.Mods) {
+		draft := old.Status == "project" && old.MC == "" && old.Loader == ""
+		if old.Name != r.Name || !draft && (old.MC != r.MC || old.Loader != r.Loader || old.Version != r.Version ||
+			(rec.data["Mods"] != nil && old.Mods != r.Mods)) {
 			return rec, fmt.Errorf("instance exists with different settings, choose another name")
 		}
 	}

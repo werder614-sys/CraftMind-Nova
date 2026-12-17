@@ -15,7 +15,16 @@ var (
 	ansi   = regexp.MustCompile("\x1b\\[[0-9;?]*[a-zA-Z]")
 )
 
-type Filter struct{ paths *strings.Replacer }
+type Filter struct {
+	paths      *strings.Replacer
+	credential string
+}
+
+// WithSecret also catches an opaque access token printed without a label.
+func (f Filter) WithSecret(value string) Filter {
+	f.credential = value
+	return f
+}
 
 func New(paths ...string) Filter {
 	var pairs []string
@@ -27,7 +36,7 @@ func New(paths ...string) Filter {
 			pairs = append(pairs, p, "[local]", strings.ReplaceAll(p, `\`, "/"), "[local]")
 		}
 	}
-	return Filter{strings.NewReplacer(pairs...)}
+	return Filter{paths: strings.NewReplacer(pairs...)}
 }
 
 func (f Filter) Line(s string) string {
@@ -38,7 +47,7 @@ func (f Filter) Line(s string) string {
 		}
 		return r
 	}, s)
-	if secret.MatchString(s) {
+	if secret.MatchString(s) || (f.credential != "" && strings.Contains(s, f.credential)) {
 		return "[sensitive output hidden]"
 	}
 	if f.paths != nil {

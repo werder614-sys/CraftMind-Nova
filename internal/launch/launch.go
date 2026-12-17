@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"craftmind.local/nova/install"
@@ -18,12 +19,17 @@ import (
 
 type Request struct {
 	Root, Name, Nickname, JavaPath string
+	AccountID                      string
 	MemoryMiB                      int
 }
 
 func (r Request) Validate() error {
-	if _, err := (auth.Demo{Nickname: r.Nickname}).Identity(context.Background()); err != nil {
-		return err
+	if r.AccountID == "" {
+		if _, err := (auth.Demo{Nickname: r.Nickname}).Identity(context.Background()); err != nil {
+			return err
+		}
+	} else if !auth.ValidUUID(r.AccountID) || r.Nickname != "" {
+		return auth.ErrAccountMismatch
 	}
 	if err := Budget().Validate(r.MemoryMiB); err != nil {
 		return err
@@ -41,17 +47,20 @@ func (r Request) Validate() error {
 type Info struct {
 	MC, Loader, Version, MainClass, Java, Arch string
 	MemoryMiB, ClasspathEntries, Natives       int
+	Online                                     bool
 }
 
 type Client struct {
 	Info      Info
 	dir, java string
 	args      []string
+	access    auth.Secret
 	root      *os.Root
 	temp      string
 }
 
 func (c *Client) Close() error {
+	c.access = auth.Secret{}
 	if c.root == nil {
 		return nil
 	}
@@ -64,13 +73,19 @@ func (c *Client) Close() error {
 
 // Prepare is shared by the readiness check and Play. It never starts the game.
 func Prepare(ctx context.Context, r Request, report func(install.Progress)) (*Client, error) {
+	return PrepareWithAccount(ctx, r, report, nil)
+}
+
+// PrepareWithAccount resolves an online identity only after possibly long
+// downloads. A missing provider never downgrades the request to demo mode.
+func PrepareWithAccount(ctx context.Context, r Request, report func(install.Progress), provider auth.Provider) (*Client, error) {
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}
-	var provider auth.Provider = auth.Demo{Nickname: r.Nickname}
-	player, err := provider.Identity(ctx)
-	if err != nil {
-		return nil, err
+	if r.AccountID == "" {
+		provider = auth.Demo{Nickname: r.Nickname}
+	} else if provider == nil {
+		return nil, auth.ErrSession
 	}
 	game, err := install.Prepare(ctx, r.Root, r.Name, r.JavaPath, report)
 	if err != nil {
@@ -79,6 +94,16 @@ func Prepare(ctx context.Context, r Request, report func(install.Progress)) (*Cl
 	j, err := install.Java(ctx, r.Root, game.Profile.JavaVersion, r.JavaPath, report)
 	if err != nil {
 		return nil, err
+	}
+	if report != nil && r.AccountID != "" {
+		report(install.Progress{Phase: "account"})
+	}
+	player, err := provider.Identity(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if r.AccountID != "" && (player.Demo || player.UUID != r.AccountID) {
+		return nil, auth.ErrAccountMismatch
 	}
 	if report != nil {
 		report(install.Progress{Phase: "natives"})
@@ -116,21 +141,46 @@ func prepareClient(ctx context.Context, r Request, game install.Game, player aut
 	}
 	// The Win32 process command line is limited to 32,767 UTF-16 units.
 	// Use a short-lived JDK 9+ response file for long classpaths.
-	if runtime.GOOS == "windows" && len(j.Path)+len(strings.Join(args, " ")) > 24000 {
+	if runtime.GOOS == "windows" && len(j.Path)+len(strings.Join(args, " "))+len(player.Access()) > 24000 {
 		if j.Major < 9 {
 			return nil, errors.New("data path too long for this Java version")
 		}
-		file := filepath.Join(temp, "launch.args")
-		if err := os.WriteFile(file, responseFile(args), 0600); err != nil {
+		args, err = shortenClasspath(temp, args, game.Profile.MainClass)
+		if err != nil {
 			return nil, err
 		}
-		args = []string{"@" + file}
 	}
+	c.access = auth.Sensitive(player.Access())
 	c.args = args
-	c.Info = Info{MC: game.Instance.MC, Loader: game.Instance.Loader, Version: game.Instance.Version,
+	c.Info = Info{Online: !player.Demo, MC: game.Instance.MC, Loader: game.Instance.Loader, Version: game.Instance.Version,
 		MainClass: game.Profile.MainClass, Java: j.Version, Arch: j.Arch, MemoryMiB: r.MemoryMiB, ClasspathEntries: entries, Natives: count}
 	ready = true
 	return c, nil
+}
+
+func shortenClasspath(dir string, args []string, main string) ([]string, error) {
+	index := slices.Index(args, main)
+	if index < 1 || slices.Contains(args[:index], "--accessToken") {
+		return nil, auth.ErrResponse
+	}
+	file := filepath.Join(dir, "launch.args")
+	if err := os.WriteFile(file, responseFile(args[:index]), 0600); err != nil {
+		return nil, err
+	}
+	return append([]string{"@" + file}, args[index:]...), nil
+}
+
+func (c *Client) processArgs() ([]string, error) {
+	args := slices.Clone(c.args)
+	if !c.Info.Online {
+		return args, nil
+	}
+	idx := slices.Index(args, "--accessToken")
+	if idx < 0 || idx+1 >= len(args) || args[idx+1] != "" || !auth.ValidToken(c.access.Value()) {
+		return nil, auth.ErrSession
+	}
+	args[idx+1] = c.access.Value()
+	return args, nil
 }
 
 func responseFile(args []string) []byte {
