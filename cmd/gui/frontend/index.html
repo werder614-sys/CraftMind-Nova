@@ -28,8 +28,38 @@
   <main class="wrap" id="app">
     <div class="intro">
       <h1>Minecraft: Java Edition</h1>
-      <p>Запуск в деморежиме с локальным ником. Вход Microsoft и сетевая игра пока недоступны.</p>
+      <p>Выберите профиль Minecraft или запустите демоверсию с локальным ником.</p>
     </div>
+    <section class="card accounts" aria-label="Аккаунты Minecraft">
+      <fieldset id="accountFields" disabled>
+        <div class="account-row">
+          <div class="head" aria-hidden="true">
+            <img id="avatar" alt="" width="44" height="44" hidden>
+            <svg id="avatarDefault" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-7 8-7s8 2 8 7"/></svg>
+          </div>
+          <div class="account-info">
+            <select id="account" aria-label="Активный аккаунт"><option value="">Деморежим</option></select>
+            <div class="hint" id="license" role="status">Локальный ник</div>
+          </div>
+          <div class="account-actions">
+            <button type="button" class="text-button" id="refreshAccount" hidden>Обновить профиль</button>
+            <button type="button" class="text-button" id="reauthorize" hidden>Войти снова</button>
+            <button type="button" class="text-button" id="signOut" hidden>Выйти</button>
+            <button type="button" class="text-button danger" id="removeAccount" hidden>Удалить</button>
+            <button type="button" class="play" id="signIn">Войти через Microsoft</button>
+          </div>
+        </div>
+        <div id="confirmRemove" hidden>
+          <span id="removeQuestion"></span>
+          <button type="button" class="text-button" id="keepAccount">Отмена</button>
+          <button type="button" class="text-button danger" id="deleteAccount">Удалить из лаунчера</button>
+        </div>
+      </fieldset>
+      <div class="account-feedback">
+        <p id="accountMessage" class="feedback" aria-live="polite"></p>
+        <button type="button" class="text-button danger" id="cancelAccount" hidden>Отменить</button>
+      </div>
+    </section>
     <div class="layout">
       <form class="card settings" id="settings">
         <fieldset id="fields" disabled>
@@ -80,10 +110,15 @@
           </div>
           <fieldset id="playFields" disabled>
             <div class="pair">
-              <div>
+              <div id="demoIdentity">
                 <label for="nickname">Офлайн-ник</label>
                 <input id="nickname" value="NovaPlayer" autocomplete="off" spellcheck="false" maxlength="16" required pattern="[A-Za-z0-9_]{3,16}" aria-describedby="nicknameHint">
                 <p class="hint" id="nicknameHint">3–16 символов · A–Z, 0–9, _</p>
+              </div>
+              <div id="onlineIdentity" hidden>
+                <label for="player">Профиль Minecraft</label>
+                <input id="player" readonly>
+                <p class="hint" id="skinModel"></p>
               </div>
               <div>
                 <label for="memory">Память, МиБ</label>

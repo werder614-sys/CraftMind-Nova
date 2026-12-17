@@ -11,7 +11,7 @@
 
   let result = "ok";
   try {
-    await until(() => byId("build").textContent === "v0.3.1" && !byId("start").disabled &&
+    await until(() => byId("build").textContent === "v0.4.0" && !byId("start").disabled &&
       document.querySelector('[aria-label="Играть · Smoke"]'), "initial state");
     if (getComputedStyle(document.querySelector(".layout")).display !== "grid" ||
         !document.querySelector('[aria-label="Проверить · Smoke"]') ||

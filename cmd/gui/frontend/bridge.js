@@ -21,6 +21,13 @@ export function desktop(host = window) {
     play: request => app.Play(request),
     interrupt: job => job.PID ? app.Stop(job.ID, job.PID) : app.Cancel(job.ID),
     onStatus: listener => runtime.EventsOn("nova:status", listener),
+    onAccounts: listener => runtime.EventsOn("nova:accounts", listener),
+    signIn: id => app.SignIn(id),
+    selectAccount: id => app.SelectAccount(id),
+    refreshAccount: id => app.RefreshAccount(id),
+    signOut: id => app.SignOut(id),
+    removeAccount: id => app.RemoveAccount(id),
+    cancelAccount: id => app.CancelAccount(id),
     quit: () => runtime.Quit()
   };
 }
