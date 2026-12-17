@@ -17,3 +17,8 @@ func (a *App) CancelAnalysis() { a.service.CancelAnalysis() }
 func (a *App) Candidates(plan, id, text string) ([]collection.Candidate, error) {
 	return a.service.Candidates(plan, id, text)
 }
+
+func (a *App) InstallCollection(id, name, java string) (launcher.Status, error) {
+	err := a.service.InstallCollection(id, name, java)
+	return a.service.Status(), err
+}

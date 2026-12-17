@@ -26,6 +26,7 @@ export function desktop(host = window) {
     search: query => app.Search(query),
     releases: (id, mc, loader) => app.PackVersions(id, mc, loader),
     installPack: request => app.InstallPack(request),
+    installCollection: (id,name,java) => app.InstallCollection(id,name,java),
     discoverJava: () => app.DiscoverJava(),
     install: request => app.Install(request),
     check: request => app.Check(request),

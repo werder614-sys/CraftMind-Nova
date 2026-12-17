@@ -252,6 +252,22 @@ func unpack(ctx context.Context, root *os.Root, r PackRequest, a content.Archive
 	if err != nil {
 		return err
 	}
+	i := r.Item
+	info := &PackInfo{ID: i.ID, Source: i.Source, Title: i.Title, Author: i.Author, Icon: i.Icon, ReleaseID: r.ReleaseID, Number: a.Number}
+	record := Instance{Name: r.Name, MC: config.MC, Loader: config.Loader, Version: config.Version, Status: "installed", Pack: info}
+	return publishClient(ctx, root, config, stage, files, record, report, func() error {
+		for name, file := range extra {
+			if err := installOverride(ctx, root, stage+"/"+name, file); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// publishClient exposes the instance only after every transfer and sidecar succeeds.
+func publishClient(ctx context.Context, root *os.Root, config Request, stage string, files []transfer, record Instance, report func(Progress), finalize func() error) error {
+	var err error
 	if err = root.Mkdir(stage, 0700); err != nil {
 		return err
 	}
@@ -260,7 +276,7 @@ func unpack(ctx context.Context, root *os.Root, r PackRequest, a content.Archive
 		return err
 	}
 	err = withPlan(ctx, root, report, func(p *plan) error {
-		p.javaPath = r.JavaPath
+		p.javaPath = config.JavaPath
 		if e := p.prepare(ctx, config.MC, config.Loader, config.Version, ""); e != nil {
 			return e
 		}
@@ -274,14 +290,9 @@ func unpack(ctx context.Context, root *os.Root, r PackRequest, a content.Archive
 	if err != nil {
 		return err
 	}
-	for name, file := range extra {
-		if err = installOverride(ctx, root, stage+"/"+name, file); err != nil {
-			return err
-		}
+	if err = finalize(); err != nil {
+		return err
 	}
-	i := r.Item
-	info := &PackInfo{ID: i.ID, Source: i.Source, Title: i.Title, Author: i.Author, Icon: i.Icon, ReleaseID: r.ReleaseID, Number: a.Number}
-	record := Instance{Name: r.Name, MC: config.MC, Loader: config.Loader, Version: config.Version, Status: "installed", Pack: info}
 	raw, err := json.MarshalIndent(record, "", "  ")
 	if err != nil {
 		return err
@@ -292,7 +303,7 @@ func unpack(ctx context.Context, root *os.Root, r PackRequest, a content.Archive
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	target := "instances/" + r.Name
+	target := "instances/" + config.Name
 	if err = checkPath(root, target); err != nil {
 		return err
 	}

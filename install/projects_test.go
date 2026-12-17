@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"craftmind.local/nova/internal/collection"
 	"craftmind.local/nova/internal/content"
+	"errors"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -124,4 +126,66 @@ func TestBuilderTarget(t *testing.T) {
 	if _, err := ProjectTarget(dir, "A", &target); err == nil {
 		t.Fatal("invalid version")
 	}
+}
+
+func TestCollectionGuards(t *testing.T) {
+	dir := t.TempDir()
+	if e := CreateProject(dir, "source"); e != nil {
+		t.Fatal(e)
+	}
+	target := collection.Target{MC: "1.21.1", Loader: "fabric", Version: "0.16.10"}
+	if _, e := ProjectTarget(dir, "source", &target); e != nil {
+		t.Fatal(e)
+	}
+	item := content.Item{Title: "Sample", Kind: "mod", ID: "abc", Source: "modrinth", Role: "core"}
+	items, err := Wishlist(dir, "source", &item, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := CollectionPlan{Project: "source", Items: items, Report: collection.Report{Target: target, Files: 1}}
+	if e := p.current(dir); e != nil {
+		t.Fatal(e)
+	}
+	r := Request{Root: dir, Name: "source", MC: target.MC, Loader: target.Loader, Version: target.Version}
+	if InstallCollection(t.Context(), r, p, nil) == nil {
+		t.Fatal("overwrote source")
+	}
+	item.Role = "optional"
+	if _, err := EditWish(dir, "source", item); err != nil {
+		t.Fatal(err)
+	}
+	if p.current(dir) == nil {
+		t.Fatal("accepted stale plan")
+	}
+}
+
+func TestStageNetworkFailure(t *testing.T) {
+	dir := t.TempDir()
+	if e := CreateProject(dir, "source"); e != nil {
+		t.Fatal(e)
+	}
+	root, e := os.OpenRoot(dir)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer root.Close()
+	old := Client
+	defer func() { Client = old }()
+	Client = &http.Client{Transport: collectionFailure{}}
+	r := Request{Root: dir, Name: "game", MC: "1.21.1", Loader: "fabric", Version: "0.16.10"}
+	if err := publishClient(t.Context(), root, r, ".collection-test", nil, Instance{}, nil, func() error { t.Fatal("published partial result"); return nil }); err == nil {
+		t.Fatal("network error ignored")
+	}
+	if files, _ := Instances(dir); len(files) != 1 || files[0].Name != "source" || files[0].Status != "project" {
+		t.Fatal(files)
+	}
+	if _, err := root.Stat(".collection-test"); !os.IsNotExist(err) {
+		t.Fatal("stage retained")
+	}
+}
+
+type collectionFailure struct{}
+
+func (collectionFailure) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("network offline")
 }

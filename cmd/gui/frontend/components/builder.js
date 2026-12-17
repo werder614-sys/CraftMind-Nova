@@ -134,11 +134,56 @@ export function setupBuilder(api, store, actions) {
     row.append(pane);
   }
 
+  function plan(analysis) {
+    const r = analysis.Result;
+    const panel = el("section","verdict");
+    panel.id = "plan";
+    const t = r.Target;
+    panel.append(el("strong","","План установки · Minecraft "+t.MC+" · "+loaders[t.Loader]+" "+t.Version));
+    for (const n of r.Nodes) {
+      const source = store.state.wishes.find(i => i.ID===n.Original);
+      const label = source && source.ID!==n.ID ? source.Title+" → "+n.Title : n.Title;
+      const category = n.Excluded ? "Исключён" : n.Unused ? "Не требуется" : n.Auto ? "Зависимость" : roles[n.Role];
+      panel.append(el("p","",[category,label,n.Selected.Number,n.Selected.ID].filter(Boolean).join(" · ")));
+      for (const issue of n.Issues || []) {
+        if (issue.Level==="warning") panel.append(el("p","warning",issue.Reason+" "+issue.Suggest));
+      }
+    }
+    const destination = el("input");
+    destination.id = "destination";
+    destination.maxLength = 80;
+    destination.value = name.slice(0,68)+" · Игра";
+    const label = el("label","","Новая сборка в библиотеке");
+    label.htmlFor = destination.id;
+    const install = el("button","primary","Подтвердить установку");
+    install.id = "confirmBuild";
+    install.onclick = () => {
+      const value = destination.value.trim();
+      if (!value || store.state.instances.some(i=>i.Name===value)) {
+        status("Укажите новое имя сборки.",true);
+        destination.focus();
+        return;
+      }
+      actions.installCollection(analysis.ID,value);
+    };
+    panel.append(label,destination,el("p","","Проект сохранится отдельно. Устанавливайте только доверенные моды. Их код получит права вашего пользователя."),install);
+    results.append(panel);
+  }
+
   function render(analysis) {
     const r = analysis.Result;
     status("В плане: " + r.Files + " · Блокирующих проблем: " + r.Blocks + " · Предупреждений: " + r.Warnings +
       ". Совместимость по метаданным не гарантирует запуск.",r.Blocks>0);
     const titles = new Map(r.Nodes.map(n=>[n.ID,n.Title]));
+    if (!r.Blocks && r.Files) {
+      const review = el("button","quiet","Посмотреть план установки");
+      review.id = "review";
+      review.onclick = () => {
+        if (!$("plan")) plan(analysis);
+        $("plan").scrollIntoView({block:"start"});
+      };
+      results.append(review);
+    }
     const title = id => titles.get(id) || id;
     for (const n of r.Nodes) {
       const row = el("article","verdict");

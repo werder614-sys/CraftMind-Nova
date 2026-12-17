@@ -24,7 +24,7 @@ func TestBoundSurface(t *testing.T) {
 	for i := range reflect.TypeOf(app).NumMethod() {
 		methods = append(methods, reflect.TypeOf(app).Method(i).Name)
 	}
-	if strings.Join(methods, ",") != "Analyze,Cancel,CancelAccount,CancelAnalysis,Candidates,Catalog,ChangeWishlist,Check,CreateProject,DiscoverJava,EditWish,Initial,Install,InstallPack,Instances,Loaders,PackVersions,Play,RefreshAccount,RemoveAccount,Search,SelectAccount,SignIn,SignOut,Stop,Target,Wishlist" {
+	if strings.Join(methods, ",") != "Analyze,Cancel,CancelAccount,CancelAnalysis,Candidates,Catalog,ChangeWishlist,Check,CreateProject,DiscoverJava,EditWish,Initial,Install,InstallCollection,InstallPack,Instances,Loaders,PackVersions,Play,RefreshAccount,RemoveAccount,Search,SelectAccount,SignIn,SignOut,Stop,Target,Wishlist" {
 		t.Fatal("review the exported desktop API", methods)
 	}
 	for _, file := range []string{"index.html", "app.css", "app.js", "bridge.js", "store.js", "view.js", "components/browse.js", "components/builder.js", "components/baskets.js", "components/accounts.js", "components/actions.js", "components/catalog.js", "components/java.js", "components/library.js", "components/progress.js"} {

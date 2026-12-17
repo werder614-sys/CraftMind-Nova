@@ -89,3 +89,20 @@ func (s *Service) Candidates(plan, id, text string) ([]collection.Candidate, err
 	}
 	return collection.Candidates(ctx, content.Modrinth{}, p.Result.Target, p.items, id, text)
 }
+
+func (s *Service) InstallCollection(id, name, java string) error {
+	s.mu.Lock()
+	p := s.plan
+	s.mu.Unlock()
+	if id == "" || p.ID != id || p.Result.Blocks > 0 || p.Result.Files < 1 {
+		return content.ErrInvalid
+	}
+	t := p.Result.Target
+	req := install.Request{Root: p.root, Name: name, MC: t.MC, Loader: t.Loader, Version: t.Version, JavaPath: java}
+	if e := req.Validate(); e != nil {
+		return e
+	}
+	return s.begin("install", req, "", func(ctx context.Context) error {
+		return install.InstallCollection(ctx, req, install.CollectionPlan{Project: p.name, Items: p.items, Report: p.Result}, s.progress)
+	})
+}
