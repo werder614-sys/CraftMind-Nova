@@ -134,10 +134,30 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 	}
 	best := summarize(r)
 	tried := map[string]bool{}
-	var walk func(Report, map[string]string)
-	walk = func(current Report, choice map[string]string) {
+	bestChoice := map[string]string{}
+	var walk func(Report, map[string]string, string)
+	walk = func(current Report, choice map[string]string, focus string) {
 		if best.Report.Blocks == 0 || ctx.Err() != nil {
 			return
+		}
+		connected := map[string]bool{focus: true}
+		for changed := true; focus != "" && changed; {
+			changed = false
+			for _, n := range current.Nodes {
+				if !n.failed() {
+					continue
+				}
+				for _, edge := range n.Edges {
+					if edge.Kind != "required" && edge.Kind != "incompatible" {
+						continue
+					}
+					if connected[n.ID] != connected[edge.ID] {
+						connected[n.ID] = true
+						connected[edge.ID] = true
+						changed = true
+					}
+				}
+			}
 		}
 		affected, exact := map[string]bool{}, map[string]bool{}
 		for _, n := range current.Nodes {
@@ -145,7 +165,7 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 				affected[n.ID] = true
 			}
 			for _, d := range n.Edges {
-				if d.Pin != "" || d.Range != "" {
+				if d.Kind == "incompatible" && d.Pin != "" || d.Range != "" {
 					exact[d.ID] = true
 					if n.failed() && d.Range != "" {
 						affected[d.ID] = true
@@ -154,7 +174,7 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 			}
 		}
 		for _, n := range current.Nodes {
-			if !affected[n.ID] || pinned[n.ID] || choice[n.ID] != "" || len(n.Options) < 2 {
+			if focus != "" && !connected[n.ID] || !affected[n.ID] || pinned[n.ID] || choice[n.ID] != "" || len(n.Options) < 2 {
 				continue
 			}
 			opts := n.alternatives
@@ -185,12 +205,25 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 				m := summarize(trial)
 				if compare(m, best) < 0 {
 					best = m
+					bestChoice = next
 				}
-				walk(trial, next)
+				if trial.Blocks > 0 {
+					// Continue simultaneous changes only within this conflict. Independent
+					// failures are reconsidered against the best solution on the next pass.
+					if slices.ContainsFunc(trial.Nodes, func(x *Node) bool { return x.ID == n.ID && x.failed() }) {
+						walk(trial, next, n.ID)
+					}
+				}
 			}
 		}
 	}
-	walk(r, map[string]string{})
+	for ctx.Err() == nil {
+		previous := best
+		walk(best.Report, bestChoice, "")
+		if compare(best, previous) >= 0 {
+			break
+		}
+	}
 	return best, ctx.Err()
 }
 func effective(it content.Item) string {

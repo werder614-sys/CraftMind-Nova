@@ -305,7 +305,13 @@ func (s *solver) selectVersion(n *Node, pin string) {
 		}
 		o := Option{v.ID, v.Number}
 		n.Options = append(n.Options, o)
-		key := fmt.Sprint(v.Dependencies)
+		var constraints []content.Edge
+		for _, d := range v.Dependencies {
+			if d.Kind == "required" || d.Kind == "incompatible" {
+				constraints = append(constraints, d)
+			}
+		}
+		key := fmt.Sprint(constraints)
 		if !signatures[key] {
 			signatures[key] = true
 			n.alternatives = append(n.alternatives, v.ID)
