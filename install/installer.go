@@ -26,7 +26,18 @@ var releaseNumbers = regexp.MustCompile(`^[0-9]+(\.[0-9]+)+$`)
 
 func neoPrefix(mc string) string {
 	parts := strings.Split(mc, ".")
-	if len(parts) < 2 || len(parts) > 3 || parts[0] != "1" || !releaseNumbers.MatchString(mc) {
+	if len(parts) < 2 || len(parts) > 3 || !releaseNumbers.MatchString(mc) {
+		return ""
+	}
+	// NeoForge 26 uses year.minor.patch.build. A game without a patch
+	// number (26.2) corresponds to the explicit zero patch (26.2.0.*).
+	if major, e := strconv.Atoi(parts[0]); e == nil && major >= 26 {
+		if len(parts) == 2 {
+			return mc + ".0."
+		}
+		return mc + "."
+	}
+	if parts[0] != "1" {
 		return ""
 	}
 	patch := "0"

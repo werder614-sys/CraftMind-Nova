@@ -100,7 +100,7 @@ export function setupBuilder(api, store, actions, wishes) {
     for (const [j,a] of list.entries()) {
       const r=a.Result;
       const row=el("section","verdict");
-      const recommended=!out.Partial && !out.NoCommonCore && j===0 && (a.Count>0 || a.CoreCoverage>0);
+      const recommended=!r.Incomplete && !out.Partial && !out.NoCommonCore && j===0 && (a.Count>0 || a.CoreCoverage>0);
       row.classList.toggle("recommended",recommended);
       row.append(el("strong","",(recommended ? "Рекомендуемая · " : "")+describe(r.Target)),
         el("p","","Поддерживается "+a.Count+" из "+a.All+" · Блокировок: "+r.Blocks+" · Предупреждений: "+r.Warnings),
@@ -145,7 +145,7 @@ export function setupBuilder(api, store, actions, wishes) {
       const out=await api.analyze(root,name,t,editing?.ID || "",editing?wishes:[]);
       if (t.MC && out.Choices?.length) render(out.Choices[0]);
       else choices(out);
-    } catch(e) {status(message(e),true);}
+    } catch(e) {status("Анализ не завершён. "+message(e),true);}
     finally {pending(false);}
   }
   async function decide(item, patch, global=false) {
@@ -346,6 +346,7 @@ export function setupBuilder(api, store, actions, wishes) {
         pin.onchange = () => decide(item,{Pin:pin.value});
         controls.append(pin);
       }
+      if(!n.Excluded&&n.Role==="library"&&(n.Unused||decision.Keep)) action("keep",decision.Keep?"По необходимости":"Включить вручную",{Keep:!decision.Keep});
       action("exclude",n.Excluded ? "Вернуть" : "Исключить",{Exclude:!n.Excluded,Defer:false});
       if (!n.Excluded) action("defer",decision.Defer ? "Возобновить" : "Отложить",{Defer:!decision.Defer});
       row.append(controls);

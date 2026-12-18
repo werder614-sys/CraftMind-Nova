@@ -153,7 +153,7 @@ func (s *solver) expand(pins map[string]string) (*graph, error) {
 		if d.Replacement != "" {
 			id = d.Replacement
 		}
-		n := &Node{ID: id, Original: i.ID, Title: i.Title, Icon: i.Icon, Role: i.Role, Excluded: d.Exclude, Unused: i.Role == "library"}
+		n := &Node{ID: id, Original: i.ID, Title: i.Title, Icon: i.Icon, Role: i.Role, Excluded: d.Exclude, Unused: i.Role == "library" && !d.Keep}
 		g.nodes = append(g.nodes, n)
 		if n.Excluded {
 			n.Unused = false
@@ -389,6 +389,9 @@ func (g *graph) inspect(n *Node) {
 	if n.Unused {
 		n.issue("info", "unused", "Возможно, библиотека не нужна. Проверьте исключение перед установкой.", "", "")
 		return
+	}
+	if n.Role == "library" && len(n.RequiredBy) == 0 {
+		n.issue("warning", "unused", "Включена вручную, обязательных связей нет.", "", "Проверьте необходимость библиотеки.")
 	}
 	if n.Selected.ID == "" {
 		return

@@ -534,10 +534,12 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 		vs := representatives(versions, ranges)
 		if e != nil || len(vs) == 0 {
 			out.Rejected++
+			reason := "нет стабильного релиза загрузчика"
 			if !errors.Is(e, content.ErrMissing) {
 				out.Partial = true
+				reason = "не удалось проверить каталог загрузчика"
 			}
-			out.Notices = append(out.Notices, label+" · нет подтверждённого загрузчика")
+			out.Notices = append(out.Notices, label+" · "+reason)
 			continue
 		}
 		out.Checked++
@@ -568,6 +570,7 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 				}
 				if m.Report.Incomplete {
 					out.Partial = true
+					out.Notices = append(out.Notices, label+" · есть неполные данные о модах")
 				}
 				if len(swaps) > 0 && slices.ContainsFunc(swaps, func(s Proposal) bool {
 					return !slices.ContainsFunc(m.Report.Nodes, func(n *Node) bool { return n.ID == s.ID && n.Selected.ID != "" && !n.failed() })

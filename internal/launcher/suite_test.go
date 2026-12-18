@@ -53,14 +53,27 @@ func TestConceptSuite(t *testing.T) {
 		}
 		port := false
 		for i, m := range r.Matches {
-			if i >= 4 && (port || len(m.Report.Proposals) == 0) {
+			create := false
+			for _, p := range m.Report.Proposals {
+				if p.ID == "Xbc0uyRg" {
+					create = true
+				}
+			}
+			if i >= 4 && (port || !create) {
 				continue
 			}
-			if len(m.Report.Proposals) > 0 {
+			if create {
 				port = true
 			}
-			t.Log(i, m.Report.Target, m.Count, m.Supported, m.Report.Blocks, m.Report.Warnings, m.Report.Proposals)
+			t.Log(i, m.Report.Target, "incomplete", m.Report.Incomplete, "deps", m.Automatic, m.Count, m.Supported, m.Report.Blocks, m.Report.Warnings, m.Report.Proposals)
 			for _, n := range m.Report.Nodes {
+				if i == 0 {
+					for _, d := range n.Issues {
+						if d.Level == "block" {
+							t.Log("block", n.Title, d.Reason, d.Related)
+						}
+					}
+				}
 				if n.Auto || n.Role == "integration" || n.Role == "core" {
 					ok := n.Selected.ID != ""
 					for _, issue := range n.Issues {

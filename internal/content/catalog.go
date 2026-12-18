@@ -24,6 +24,7 @@ type Item struct {
 // Role and Choice belong to a local wishlist, never to the provider.
 type Decision struct {
 	Exclude, Defer   bool
+	Keep             bool `json:",omitempty"`
 	Replacement, Pin string
 	Parents          []string
 }
