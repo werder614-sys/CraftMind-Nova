@@ -38,6 +38,12 @@ In the account bar, **Minecraft: Java Edition** appears green for verified acces
 
 ## Build a collection
 
+**Experimental branch** · [Windows and Linux checks](https://github.com/werder614-sys/CraftMind-Nova/actions?query=branch%3Afeature%2Fsolver-runtime). Open a successful run and download the Windows x64 artifact. Extract it and run `CraftMind-Nova.exe` with WebView2 installed. See the [acceptance checklist](docs/AUTOMATIC.md#windows-acceptance).
+
+Start with the experience you want. The solver checks cores, integrations and their requirements before choosing loader versions. Create Fabric can appear in its own branch even when Create favors Forge. Use **Подобрать альтернативу** to switch between local and global search. Check every proposed substitution and review unused libraries. A global search does not certify equivalence. The [39-project benchmark](docs/AUTOMATIC.md#measured-run) shows how to read the results.
+
+Client packs can now include `overrides/icon.png`. Java follows the game profile and stronger loader requirements. Minecraft 26.2 uses Java 25. For target changes, **Создать отдельную копию** keeps the original installation intact.
+
 1. Create an empty project and add **AppleSkin**, **Sodium** and **Cloth Config API** to its wishlist in Discover.
 2. Open **Желаемое**. Drag AppleSkin to Core, Sodium to Optional and Cloth Config API to Library. You can also use each card's selector. The launcher saves roles immediately without downloading mods.
 3. Choose **Анализ & сборка**. Compare coverage by role, missing mods, blockers and required dependencies. Unassigned mods are included. Pick **Выбрать и изучить** on any result. To check a specific game and loader version, choose **Ручная конфигурация** and click **Анализировать**.
@@ -139,7 +145,7 @@ The optional CLI accepts `search sodium`, `versions sodium`, `catalog`, `demo RO
 - Live owner sign-in, a paid or subscription account, licensed server access and a complete Windows game session remain unverified. Family settings, server rules and game compatibility can still limit multiplayer.
 - Signed-in preparation requires a current entitlement and Java profile. A cached name or a local demo nickname grants no online privileges. Nova does not renew a running game's session. Restart the game to use a renewed session.
 - Legacy profiles, unfamiliar JVM options and unsupported installer formats can be rejected. The loader catalog is broader than the test matrix. Java download support targets x64 Windows and Linux.
-- CurseForge stays disabled without a key. The automatic shortlist and version search are bounded. Missing metadata and undeclared conflicts can affect results. Pack export remains [planned](ROADMAP.md).
+- CurseForge stays disabled without a key. The solver checks every discovered pair within its time and resource limits. Port discovery and release backtracking remain heuristic. Missing metadata and undeclared conflicts can affect results. Pack export remains [planned](ROADMAP.md).
 
 ## History and independence
 

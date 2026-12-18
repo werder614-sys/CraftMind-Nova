@@ -4,7 +4,11 @@
 
 ## Unreleased · 0.7.0-dev
 
-- Start from a wishlist, including unassigned mods. Compare a ranked shortlist of game and loader versions with core coverage, dependencies and blockers. Manual analysis remains available.
+- Start from a wishlist, including unassigned mods. Compare a ranked list of game and loader versions with core coverage, dependencies and blockers. Manual analysis remains available.
+- Compare all discovered pairs across original projects and proposed ports. Check integrations using recursive requirements, revisit pinned dependency conflicts and report partial searches. See [the 39-project run](docs/AUTOMATIC.md#measured-run).
+- Support a separate rebuilt copy, explicit library retention, local and global alternative searches and shared verified JAR storage.
+- Fix INSTALL-001 for client pack icons and override precedence. Harden Windows name checks.
+- Fix LAUNCH-001 with precise JVM templates from Minecraft 26.2, profile diagnostics without option values, stronger inherited Java requirements and local checks for simple Fabric predicates. Recognize year-based NeoForge version numbers.
 - Inspect project pages and release-specific dependencies inside Wails. Markdown renders from allowlisted elements.
 - Right-click any library card to play, rename, open the folder or edit the installed set. Review incremental file changes, additional consent and local backups before applying.
 - Cache successful metadata reads, coalesce concurrent requests and respect Modrinth rate limits. See [verification and recovery](docs/AUTOMATIC.md).
