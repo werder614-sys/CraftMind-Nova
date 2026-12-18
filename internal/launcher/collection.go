@@ -36,7 +36,7 @@ func (s *Service) CancelAnalysis() {
 }
 
 func (s *Service) analysisContext() (context.Context, func(), error) {
-	ctx, done, e := s.query(3 * time.Minute)
+	ctx, done, e := s.query(20 * time.Minute)
 	if e != nil {
 		return nil, nil, e
 	}
@@ -58,9 +58,11 @@ func (s *Service) analysisContext() (context.Context, func(), error) {
 }
 
 type Suggestions struct {
-	Choices      []Analysis
-	Notices      []string
-	NoCommonCore bool
+	Partial                       bool
+	Discovered, Checked, Rejected int
+	Choices                       []Analysis
+	Notices                       []string
+	NoCommonCore                  bool
 }
 
 func (s *Service) Inspect(root, name string, progress collection.Progress) (*install.Inventory, error) {
@@ -123,6 +125,10 @@ func (s *Service) Analyze(root, name string, t collection.Target, edit string, i
 			return out, err
 		}
 		matches = sel.Matches
+		out.Partial = sel.Partial
+		out.Discovered = sel.Discovered
+		out.Checked = sel.Checked
+		out.Rejected = sel.Rejected
 		out.NoCommonCore = sel.NoCommonCore
 		out.Notices = sel.Notices
 	default:
@@ -167,7 +173,7 @@ func (s *Service) Analyze(root, name string, t collection.Target, edit string, i
 	return out, nil
 }
 
-func (s *Service) Candidates(plan, id, text string) ([]collection.Candidate, error) {
+func (s *Service) Candidates(plan, id, text string, global bool) ([]collection.Candidate, error) {
 	ctx, done, e := s.analysisContext()
 	if e != nil {
 		return nil, e
@@ -179,6 +185,9 @@ func (s *Service) Candidates(plan, id, text string) ([]collection.Candidate, err
 	if p.ID == "" || p.ID != plan {
 		return nil, content.ErrInvalid
 	}
+	if global {
+		p.Result.Target = collection.Target{}
+	}
 	return collection.Candidates(ctx, content.Modrinth{}, p.Result.Target, p.items, id, text)
 }
 
@@ -186,7 +195,7 @@ func (s *Service) InstallCollection(id, name, java string, target, external bool
 	s.mu.Lock()
 	p := s.plans[id]
 	s.mu.Unlock()
-	if id == "" || p.ID != id || p.Result.Blocks > 0 || p.inventory == nil && p.Result.Files < 1 {
+	if id == "" || p.ID != id || p.Result.Blocks > 0 || len(p.Result.Proposals) > 0 || p.inventory == nil && p.Result.Files < 1 {
 		return content.ErrInvalid
 	}
 	t := p.Result.Target

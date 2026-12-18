@@ -7,7 +7,7 @@ const verdict = {
   ok:"Совместим по метаданным", required:"Требуются зависимости", dependency:"Отсутствует зависимость",
   optional:"Опционально", unused:"Неиспользуемая библиотека", game:"Нет версии для Minecraft",
   loader:"Несовместимый загрузчик", unknown:"Недостаточно данных", error:"Ошибка получения данных",
-  conflict:"Конфликт", parent:"Отсутствует кор-мод", missing:"Проект не найден", cycle:"Цикл",
+  conflict:"Конфликт", parent:"Связь с проектом", missing:"Проект не найден", cycle:"Цикл",
   side:"Сторона", deferred:"Отложено", unstable:"Предупреждение"
 };
 
@@ -94,20 +94,23 @@ export function setupBuilder(api, store, actions, wishes) {
     results.replaceChildren();
     const list=out.Choices || [];
     const why=out.NoCommonCore ? "Для всех кор-модов общей конфигурации не найдено. " : "";
-    status(why+"Проверено по метаданным. Запуск не гарантирован.",!list.length||out.NoCommonCore);
+    const counts="Проверено пар "+out.Checked+"/"+out.Discovered+" · отклонено "+out.Rejected+". ";
+    status(counts+(out.Partial?"Неполный анализ. Оптимум не установлен. ":"")+why+"Метаданные не гарантируют запуск. Точные ограничения загрузчика могут отсутствовать.",out.Partial||!list.length||out.NoCommonCore);
     for(const text of out.Notices || []) results.append(el("p","warning",text));
     for (const [j,a] of list.entries()) {
       const r=a.Result;
       const row=el("section","verdict");
-      const recommended=j===0 && (a.Count>0 || a.CoreCoverage>0);
+      const recommended=!out.Partial && !out.NoCommonCore && j===0 && (a.Count>0 || a.CoreCoverage>0);
       row.classList.toggle("recommended",recommended);
       row.append(el("strong","",(recommended ? "Рекомендуемая · " : "")+describe(r.Target)),
         el("p","","Поддерживается "+a.Count+" из "+a.All+" · Блокировок: "+r.Blocks+" · Предупреждений: "+r.Warnings),
         el("p","",Object.entries(roles).map(([k,v])=>v+" "+(a.Supported?.[k]||0)+"/"+(a.Total?.[k]||0)).join(" · ")));
       if (a.CoreCoverage>(a.Supported?.core||0))
         row.append(el("p","warning","Без второстепенных модов поддерживается кор-модов: "+a.CoreCoverage+". Для установки решите конфликты ниже."));
+      row.append(el("p","","Не вошло "+(a.All-a.Count)+" · замен "+(r.Proposals?.length||0)+" · "+(r.Incomplete?"неполные данные":r.Blocks?"требуются решения":"проверено по метаданным")));
+      for(const p of r.Proposals||[]) row.append(el("p","warning",p.From+" → "+p.Title+" · "+p.Basis));
       const auto=r.Nodes.filter(n=>n.Auto).map(n=>n.Title);
-      if(auto.length)row.append(el("p","","Обязательные зависимости · "+auto.join(", ")));
+      if(auto.length)row.append(el("p","","Автозависимости ("+auto.length+") · "+auto.join(", ")));
       const names=new Map(r.Nodes.map(n=>[n.ID,n.Title]));
       for(const n of r.Nodes){
         const issues=(n.Issues || []).filter(i=>i.Level==="block").map(i=>i.Reason+(i.Related?" · "+(names.get(i.Related)||i.Related):""));
@@ -145,14 +148,15 @@ export function setupBuilder(api, store, actions, wishes) {
     } catch(e) {status(message(e),true);}
     finally {pending(false);}
   }
-  async function decide(item, patch) {
+  async function decide(item, patch, global=false) {
     if (busy) return;
     pending(true);
     status("Сохраняем решение…");
     try {
       await wishes({...item,Choice:{...item.Choice,...patch}},false,true);
       if (store.state.wishError) {status(store.state.wishError,true);return;}
-      await analyze(chosen);
+      if(global) mode(false);
+      await analyze(global?{}:chosen);
     } finally {pending(false);}
   }
 
@@ -163,7 +167,10 @@ export function setupBuilder(api, store, actions, wishes) {
     field.maxLength = 100;
     const find = el("button","quiet","Найти аналоги");
     const line = el("div","search");
-    line.append(field,find);
+    const scope=el("select");
+    scope.add(new Option("Текущая конфигурация","local"));
+    scope.add(new Option("Все загрузчики и версии","global"));
+    line.append(field,scope,find);
     const list = el("div");
     pane.append(el("summary","","Подобрать альтернативу"),line,
       el("small","","Совпадение по названию или категории не доказывает функциональную эквивалентность."),list);
@@ -174,7 +181,8 @@ export function setupBuilder(api, store, actions, wishes) {
       for (const control of available) control.disabled = true;
       list.replaceChildren(el("p","","Проверяем кандидатов и их зависимости…"));
       try {
-        const options = await api.candidates(analysis.ID,item.ID,field.value);
+        const global=scope.value==="global";
+        const options = await api.candidates(analysis.ID,item.ID,field.value,global);
         list.replaceChildren();
         if (!options.length) list.append(el("p","","Нет подтверждённых версий. Измените запрос или цель."));
         for (const o of options) {
@@ -183,9 +191,10 @@ export function setupBuilder(api, store, actions, wishes) {
           const confirm = el("button","solid","Подтвердить замену");
           confirm.hidden = true;
           choose.onclick = () => { confirm.hidden = !confirm.hidden; };
-          confirm.onclick = () => decide(item,{Replacement:o.ID,Pin:"",Defer:false});
+          if(global) confirm.textContent="Подтвердить и повторить глобальный анализ";
+          confirm.onclick = () => decide(item,{Replacement:o.ID,Pin:"",Defer:false},global);
           entry.append(projectLink(cover(o.Icon,o.Title),o.ID),projectLink(el("strong","",o.Title+" · "+o.Version),o.ID),
-            el("small","",o.Basis+" · Блокировок в сборке: "+o.Blocks+" · Предупреждений: "+o.Warnings),choose,confirm);
+            el("small","",o.Basis+(global?" · требуется пересчёт сборки":" · Блокировок в сборке: "+o.Blocks+" · Предупреждений: "+o.Warnings)),choose,confirm);
           list.append(entry);
         }
       } catch (e) { list.replaceChildren(el("p","block",message(e))); }
@@ -228,6 +237,7 @@ export function setupBuilder(api, store, actions, wishes) {
         }
         return box;
       }
+      if(c.TargetChanged) panel.append(el("p","warning","Смена Minecraft или загрузчика может повредить миры или нарушить совместимость настроек."));
       const target=consent(c.TargetChanged,"Разрешаю смену конфигурации с "+describe(c.Before)+" на "+describe(t));
       const external=consent(c.External?.length,"Разрешаю заменить или убрать файлы вне манифеста: "+c.External?.join(", "));
       const validate=()=>{apply.disabled=Boolean(c.Conflicts?.length || c.TargetChanged&&!target.checked || c.External?.length&&!external.checked);};
@@ -271,7 +281,15 @@ export function setupBuilder(api, store, actions, wishes) {
     status("В плане: " + r.Files + " · Блокирующих проблем: " + r.Blocks + " · Предупреждений: " + r.Warnings +
       ". Совместимость по метаданным не гарантирует запуск.",r.Blocks>0);
     const titles = new Map(r.Nodes.map(n=>[n.ID,n.Title]));
-    if (!r.Blocks && (r.Files || analysis.Changes)) {
+    if (r.Proposals?.length) {
+      results.append(el("p","warning","Эквивалентность замен не гарантирована. После подтверждения каждого решения состав будет пересчитан."));
+      for(const p of r.Proposals){
+        const source=store.state.wishes.find(i=>i.ID===p.Original);
+        const confirm=el("button","quiet","Подтвердить "+p.From+" → "+p.Title+" · "+p.Basis);
+        confirm.onclick=()=>decide(source,{Replacement:p.ID,Pin:"",Defer:false},r.Proposals.length>1);
+        results.append(confirm);
+      }
+    } else if (!r.Blocks && (r.Files || analysis.Changes)) {
       const review = el("button","quiet","Посмотреть план установки");
       review.id = "review";
       review.onclick = () => {
@@ -300,7 +318,8 @@ export function setupBuilder(api, store, actions, wishes) {
         row.append(p);
       }
       results.append(row);
-      if (!item) continue;
+      if(n.RequiredBy?.length) row.append(el("p","","Нужен для · "+n.RequiredBy.map(title).join(", ")));
+      if (!item || r.Proposals?.length) continue;
       const decision = item.Choice || {};
       const controls = el("div","decisions");
       const action = (id,text,change) => {
@@ -326,8 +345,8 @@ export function setupBuilder(api, store, actions, wishes) {
       if (!n.Excluded && !n.Unused) alternatives(analysis,row,item);
       if (!n.Excluded && (["addon","integration"].includes(item.Role) || decision.Parents?.length)) {
         const links = el("details");
-        links.append(el("summary","","Указать необходимые кор-моды"));
-        const ids = new Set([...(decision.Parents || []),...r.Nodes.filter(m=>m.Role==="core" && !m.Excluded && m.ID!==n.ID).map(m=>m.ID)]);
+        links.append(el("summary","","Указать необходимые проекты"));
+        const ids = new Set([...(decision.Parents || []),...r.Nodes.filter(m=>!m.Auto && !m.Excluded && m.ID!==n.ID).map(m=>m.ID)]);
         for (const id of ids) {
           const label = el("label"), box = el("input");
           box.type = "checkbox"; box.value = id; box.checked = decision.Parents?.includes(id) || false;
