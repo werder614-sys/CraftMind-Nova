@@ -69,7 +69,7 @@ func versions(ctx context.Context, mc, kind string) ([]string, error) {
 		}
 	}
 	if len(seen) == 0 {
-		return nil, fmt.Errorf("no %s loader for Minecraft %s", kind, mc)
+		return nil, fmt.Errorf("%w: no %s loader for Minecraft %s", content.ErrMissing, kind, mc)
 	}
 	return append(stable, other...), nil
 }

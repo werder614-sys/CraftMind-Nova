@@ -43,7 +43,7 @@ func TestAutomaticCacheAndProviderErrors(t *testing.T) {
 			t.Fatal(r, e)
 		}
 	}
-	if calls.Load() != 3 {
+	if calls.Load() != 2 {
 		t.Fatal("duplicate reads", calls.Load())
 	}
 	if _, err := content.DetailsFor(t.Context(), "Unavailable"); err == nil {

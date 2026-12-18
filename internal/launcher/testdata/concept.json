@@ -1,0 +1,275 @@
+[
+  {
+    "ID": "LNytGWDc",
+    "Title": "Create",
+    "Kind": "mod",
+    "Role": "core",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "XxWD5pD3",
+    "Title": "Applied Energistics 2",
+    "Kind": "mod",
+    "Role": "core",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "Ce6I4WUE",
+    "Title": "Mekanism",
+    "Kind": "mod",
+    "Role": "core",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "WhVa4xyw",
+    "Title": "Ex Nihilo: Sequentia",
+    "Kind": "mod",
+    "Role": "core",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "tagwiZkJ",
+    "Title": "Polymorph",
+    "Kind": "mod",
+    "Role": "core",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "545hUrw9",
+    "Title": "Applied Botanics",
+    "Kind": "mod",
+    "Role": "integration",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "IiATswDj",
+    "Title": "Applied Mekanistics",
+    "Kind": "mod",
+    "Role": "integration",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "VS1a14jA",
+    "Title": "Polymorphic Energistics",
+    "Kind": "mod",
+    "Role": "integration",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "3MbBTiGC",
+    "Title": "Ex Nihilo: Sequentia - Mekanism Addon",
+    "Kind": "mod",
+    "Role": "integration",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "mnrheIBS",
+    "Title": "Ex Nihilo: Sequentia - AE2 Addon",
+    "Kind": "mod",
+    "Role": "integration",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "90jIwmar",
+    "Title": "Ex Nihilo: Sequentia - JEI Addon",
+    "Kind": "mod",
+    "Role": "integration",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "ZzjhlDgM",
+    "Title": "Create: Steam 'n' Rails",
+    "Kind": "mod",
+    "Role": "addon",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "kU1G12Nn",
+    "Title": "Create Crafts & Additions",
+    "Kind": "mod",
+    "Role": "addon",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "UT2M39wf",
+    "Title": "Create: Copycats+",
+    "Kind": "mod",
+    "Role": "addon",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "JWGBpFUP",
+    "Title": "Create: Enchantment Industry",
+    "Kind": "mod",
+    "Role": "addon",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "GWp4jCJj",
+    "Title": "Create Big Cannons",
+    "Kind": "mod",
+    "Role": "addon",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "OFVYKsAk",
+    "Title": "Mekanism Generators",
+    "Kind": "mod",
+    "Role": "addon",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "tqQpq1lt",
+    "Title": "Mekanism Tools",
+    "Kind": "mod",
+    "Role": "addon",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "9s6osm5g",
+    "Title": "Cloth Config API",
+    "Kind": "mod",
+    "Role": "library",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "lhGA9TYQ",
+    "Title": "Architectury API",
+    "Kind": "mod",
+    "Role": "library",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "MBAkmtvl",
+    "Title": "Balm",
+    "Kind": "mod",
+    "Role": "library",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "EsAfCjCV",
+    "Title": "AppleSkin",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "AANobbMI",
+    "Title": "Sodium",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "gvQqBUqZ",
+    "Title": "Lithium",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "uXXizFIs",
+    "Title": "FerriteCore",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "nmDcB62a",
+    "Title": "ModernFix",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "nvQzSEkH",
+    "Title": "Jade 🔍",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "u6dRKJwZ",
+    "Title": "Just Enough Items (JEI)",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "fRiHVvU7",
+    "Title": "EMI",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "NNAgCjsB",
+    "Title": "Entity Culling",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "5ZwdcRci",
+    "Title": "ImmediatelyFast",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "mOgUt4GM",
+    "Title": "Mod Menu",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "YL57xq9U",
+    "Title": "Iris Shaders",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "Orvt0mRa",
+    "Title": "Indium",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "Wnxd13zP",
+    "Title": "Clumps",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "aC3cM3Vq",
+    "Title": "Mouse Tweaks",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "xv94TkTM",
+    "Title": "Controlling",
+    "Kind": "mod",
+    "Role": "optional",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "LOpKHB2A",
+    "Title": "Waystones",
+    "Kind": "mod",
+    "Role": "",
+    "Source": "modrinth"
+  },
+  {
+    "ID": "EltpO5cN",
+    "Title": "Lootr",
+    "Kind": "mod",
+    "Role": "",
+    "Source": "modrinth"
+  }
+]

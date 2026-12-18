@@ -84,7 +84,7 @@ func installerVersions(ctx context.Context, mc, kind string) ([]string, error) {
 		}
 	}
 	if len(versions) == 0 {
-		return nil, fmt.Errorf("no stable %s installer for Minecraft %s", kind, mc)
+		return nil, fmt.Errorf("%w: no stable %s installer for Minecraft %s", content.ErrMissing, kind, mc)
 	}
 	slices.SortFunc(versions, releaseOrder)
 	return slices.Compact(versions), nil
