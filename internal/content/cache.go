@@ -83,6 +83,9 @@ var slots = make(chan struct{}, 5)
 
 func waitAPI(ctx context.Context) error {
 	for {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		rate.Lock()
 		if rate.paused.After(rate.next) {
 			rate.next = rate.paused

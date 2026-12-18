@@ -57,7 +57,7 @@ func (n *Node) failed() bool {
 }
 func (n *Node) active() bool { return !n.Excluded && !n.Unused }
 func (n *Node) priority() int {
-	return map[string]int{"core": 4, "integration": 3, "addon": 2, "optional": 1}[n.Role]
+	return map[string]int{"core": 4, "integration": 3, "addon": 2, "optional": 1, "": 2}[n.Role]
 }
 
 type lookup struct {
@@ -432,7 +432,7 @@ func (g *graph) inspect(n *Node) {
 		n.issue("warning", "parent", "Связи подтверждены не полностью.", "", "Уточните необходимые проекты вручную.")
 	}
 	if n.Role == "addon" && len(parents) == 0 {
-		n.issue("block", "parent", "Связь с родительским кор-модом не подтверждена.", "", "Укажите родительский мод или проверьте категорию.")
+		n.issue("block", "parent", "Связь с родительским модом не подтверждена.", "", "Укажите родительский мод или проверьте категорию.")
 	}
 }
 func (g *graph) cycles() {

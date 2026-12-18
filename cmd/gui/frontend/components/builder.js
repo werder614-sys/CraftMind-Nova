@@ -96,32 +96,45 @@ export function setupBuilder(api, store, actions, wishes) {
     const why=out.NoCommonCore ? "Для всех кор-модов общей конфигурации не найдено. " : "";
     const counts="Проверено пар "+out.Checked+"/"+out.Discovered+" · отклонено "+out.Rejected+". ";
     status(counts+(out.Partial?"Неполный анализ. Оптимум не установлен. ":"")+why+"Метаданные не гарантируют запуск. Точные ограничения загрузчика могут отсутствовать.",out.Partial||!list.length||out.NoCommonCore);
-    for(const text of out.Notices || []) results.append(el("p","warning",text));
+    if(out.Notices?.length){
+      const notes=el("details");
+      notes.append(el("summary","","Отклонённые пары и замечания · "+out.Notices.length));
+      for(const text of out.Notices) notes.append(el("p","warning",text));
+      results.append(notes);
+    }
     for (const [j,a] of list.entries()) {
       const r=a.Result;
       const row=el("section","verdict");
       const recommended=!r.Incomplete && !out.Partial && !out.NoCommonCore && j===0 && (a.Count>0 || a.CoreCoverage>0);
       row.classList.toggle("recommended",recommended);
-      row.append(el("strong","",(recommended ? "Рекомендуемая · " : "")+describe(r.Target)),
+      row.append(el("strong","",(recommended ? "Рекомендуемая · " : (a.Supported?.core||0)<(a.Total?.core||0)?"Компромисс · ":"")+describe(r.Target)),
         el("p","","Поддерживается "+a.Count+" из "+a.All+" · Блокировок: "+r.Blocks+" · Предупреждений: "+r.Warnings),
         el("p","",Object.entries(roles).map(([k,v])=>v+" "+(a.Supported?.[k]||0)+"/"+(a.Total?.[k]||0)).join(" · ")));
       if (a.CoreCoverage>(a.Supported?.core||0))
         row.append(el("p","warning","Без второстепенных модов поддерживается кор-модов: "+a.CoreCoverage+". Для установки решите конфликты ниже."));
       row.append(el("p","","Не вошло "+(a.All-a.Count)+" · замен "+(r.Proposals?.length||0)+" · "+(r.Incomplete?"неполные данные":r.Blocks?"требуются решения":"проверено по метаданным")));
       for(const p of r.Proposals||[]) row.append(el("p","warning",p.From+" → "+p.Title+" · "+p.Basis));
-      const auto=r.Nodes.filter(n=>n.Auto).map(n=>n.Title);
-      if(auto.length)row.append(el("p","","Автозависимости ("+auto.length+") · "+auto.join(", ")));
-      const names=new Map(r.Nodes.map(n=>[n.ID,n.Title]));
-      for(const n of r.Nodes){
-        const issues=(n.Issues || []).filter(i=>i.Level==="block").map(i=>i.Reason+(i.Related?" · "+(names.get(i.Related)||i.Related):""));
-        if(n.Excluded||n.Unused||issues.length){
-          const line=el("p",issues.length?"block":"");
-          const link=el("strong","",n.Title);
-          projectLink(link,n.ID);
-          line.append(link," · "+(n.Excluded?"Исключён":n.Unused?"Не требуется":issues.join(" ")));
-          row.append(line);
+      const auto=r.Nodes.filter(n=>n.Auto&&n.Selected.ID&&!n.Issues?.some(i=>i.Level==="block")).map(n=>n.Title);
+      row.append(el("p","","Автозависимости ("+auto.length+") · "+(auto.join(", ")||"—")));
+      const detail=el("details");
+      detail.append(el("summary","","Состав и причины исключений"));
+      detail.ontoggle=()=>{
+        if(!detail.open||detail.childElementCount>1)return;
+        const names=new Map(r.Nodes.map(n=>[n.ID,n.Title]));
+        const original=r.Nodes.filter(n=>!n.Auto&&n.ID===n.Original&&!n.Excluded&&!n.Unused&&!n.Issues?.some(i=>i.Level==="block"));
+        detail.append(el("p","","Исходные моды · "+(original.map(n=>n.Title).join(", ")||"—")));
+        for(const n of r.Nodes){
+          const issues=(n.Issues || []).filter(i=>i.Level==="block").map(i=>i.Reason+(i.Related?" · "+(names.get(i.Related)||i.Related):""));
+          if(n.Excluded||n.Unused||issues.length){
+            const line=el("p",issues.length?"block":"");
+            const link=el("strong","",n.Title);
+            projectLink(link,n.ID);
+            line.append(link," · "+(n.Excluded?"Исключён":n.Unused?"Не требуется":issues.join(" ")));
+            detail.append(line);
+          }
         }
-      }
+      };
+      row.append(detail);
       const use=el("button","quiet","Выбрать и изучить");
       use.onclick=()=>{
         results.replaceChildren();
