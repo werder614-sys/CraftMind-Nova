@@ -56,9 +56,9 @@ export function setupDetails(api,store,wishes) {
       }
       const node=el(p.Tag);
       if(p.Tag==="a" && url) {
-        node.href=url;
-        node.target="_blank";
-        node.rel="noopener noreferrer";
+        node.tabIndex=0;
+        node.setAttribute("role","link");
+        node.onkeydown=e=>{if(e.key==="Enter")external(url);};
         node.onclick=e=>{e.preventDefault();external(url);};
         node.onauxclick=e=>e.preventDefault();
       }

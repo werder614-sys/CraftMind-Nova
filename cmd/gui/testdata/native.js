@@ -202,6 +202,9 @@
     byId("navLibrary").click();
     const menuFor = name => document.querySelector('[aria-label="Выбрать · '+name+'"]').dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:innerWidth-1,clientY:innerHeight-1}));
     menuFor("Draft");
+    document.body.dispatchEvent(new Event("pointerdown",{bubbles:true}));
+    if(!byId("tileMenu").hidden)throw new Error("outside click");
+    menuFor("Draft");
     if (byId("tileMenu").hidden || byId("tileMenu").getBoundingClientRect().right>innerWidth) throw new Error("active menu");
     document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
     if(!byId("tileMenu").hidden) throw new Error("escape");

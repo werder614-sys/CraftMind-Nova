@@ -106,7 +106,7 @@ func read(ctx context.Context, address, key string, target any) error {
 	if e != nil {
 		return ErrInvalid
 	}
-	req.Header.Set("User-Agent", "CraftMind-Nova/0.6.0 (github.com/werder614-sys/CraftMind-Nova)")
+	req.Header.Set("User-Agent", "CraftMind-Nova/0.7.0-dev (github.com/werder614-sys/CraftMind-Nova)")
 	if key != "" {
 		req.Header.Set("x-api-key", key)
 	}

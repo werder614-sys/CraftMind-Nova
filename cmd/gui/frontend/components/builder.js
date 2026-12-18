@@ -99,11 +99,13 @@ export function setupBuilder(api, store, actions, wishes) {
     for (const [j,a] of list.entries()) {
       const r=a.Result;
       const row=el("section","verdict");
-      const recommended=j===0 && a.Count>0;
+      const recommended=j===0 && (a.Count>0 || a.CoreCoverage>0);
       row.classList.toggle("recommended",recommended);
       row.append(el("strong","",(recommended ? "Рекомендуемая · " : "")+describe(r.Target)),
         el("p","","Поддерживается "+a.Count+" из "+a.All+" · Блокировок: "+r.Blocks+" · Предупреждений: "+r.Warnings),
         el("p","",Object.entries(roles).map(([k,v])=>v+" "+(a.Supported?.[k]||0)+"/"+(a.Total?.[k]||0)).join(" · ")));
+      if (a.CoreCoverage>(a.Supported?.core||0))
+        row.append(el("p","warning","Без второстепенных модов поддерживается кор-модов: "+a.CoreCoverage+". Для установки решите конфликты ниже."));
       const auto=r.Nodes.filter(n=>n.Auto).map(n=>n.Title);
       if(auto.length)row.append(el("p","","Обязательные зависимости · "+auto.join(", ")));
       const names=new Map(r.Nodes.map(n=>[n.ID,n.Title]));
@@ -168,7 +170,8 @@ export function setupBuilder(api, store, actions, wishes) {
     find.onclick = async () => {
       pending(true,true);
       results.inert = false;
-      for (const control of results.querySelectorAll("button,select,input")) control.disabled = true;
+      const available = [...results.querySelectorAll("button:enabled,select:enabled,input:enabled")];
+      for (const control of available) control.disabled = true;
       list.replaceChildren(el("p","","Проверяем кандидатов и их зависимости…"));
       try {
         const options = await api.candidates(analysis.ID,item.ID,field.value);
@@ -188,7 +191,7 @@ export function setupBuilder(api, store, actions, wishes) {
       } catch (e) { list.replaceChildren(el("p","block",message(e))); }
       finally {
         pending(false);
-        for (const control of results.querySelectorAll("button,select,input")) control.disabled = false;
+        for (const control of available) control.disabled = false;
       }
     };
     row.append(pane);

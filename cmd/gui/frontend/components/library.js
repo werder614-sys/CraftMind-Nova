@@ -161,10 +161,10 @@ export function setupLibrary(api, store, choose, actions) {
       if (!current()) return;
       const previous = root === store.state.libraryRoot ? store.state.active : "";
       const active = [preferred,previous].find(n => instances.some(i => i.Name === n)) || instances[0]?.Name || "";
-      store.update({instances, active, libraryRoot:root});
+      store.update({instances, active, libraryRoot:root, editing:root===store.state.libraryRoot && active===store.state.active ? store.state.editing : null});
     } catch (e) {
       if (!current()) return;
-      store.update({instances:[],active:"",libraryRoot:""});
+      store.update({instances:[],active:"",libraryRoot:"",editing:null});
       feedback("libraryMessage",message(e),true);
     } finally { if (current()) store.update({refreshing:false}); }
   }

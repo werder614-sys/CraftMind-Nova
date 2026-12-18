@@ -44,6 +44,15 @@ func TestAutomatic(t *testing.T) {
 		t.Fatal("missing core")
 	}
 }
+func TestSecondaryConflictKeepsCoreOption(t *testing.T) {
+	c := catalog{"main": {release("main", "1", "fabric", edge("extra", "incompatible", ""))}, "extra": {release("extra", "1", "fabric")}}
+	r := pick(t, c, mod("main", "core"), mod("extra", "optional"))
+	m := r.Matches[0]
+	if r.NoCommonCore || m.CoreCoverage != 1 || m.Report.Blocks == 0 || len(m.Report.Nodes) != 2 {
+		t.Fatal(r)
+	}
+}
+
 func TestAutomaticGraph(t *testing.T) {
 	req := func(id, pin string) content.Edge { return edge(id, "required", pin) }
 	f := func(id string, edges ...content.Edge) content.Version { return release(id, "1", "fabric", edges...) }

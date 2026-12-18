@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 
 	"strings"
 	"time"
@@ -18,7 +19,7 @@ var ErrMissing = errors.New("Проект или версия не найден�
 var checks Memo[bool]
 
 func (Modrinth) Available(ctx context.Context, f File) error {
-	_, err := checks.Get(ctx, f.URL+"#"+f.Hashes.SHA512, 2048, func() (bool, error) { return true, probe(ctx, f) })
+	_, err := checks.Get(ctx, f.URL+"#"+f.Hashes.SHA512+":"+strconv.FormatInt(f.Size, 10), 2048, func() (bool, error) { return true, probe(ctx, f) })
 	return err
 }
 func probe(ctx context.Context, f File) error {
@@ -29,7 +30,7 @@ func probe(ctx context.Context, f File) error {
 	if err != nil {
 		return ErrInvalid
 	}
-	req.Header.Set("User-Agent", "CraftMind-Nova/0.6.0 (github.com/werder614-sys/CraftMind-Nova)")
+	req.Header.Set("User-Agent", "CraftMind-Nova/0.7.0-dev (github.com/werder614-sys/CraftMind-Nova)")
 	client := http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, e := client.Do(req)
 	if e != nil {

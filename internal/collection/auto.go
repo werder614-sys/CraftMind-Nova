@@ -12,9 +12,9 @@ import (
 type Progress func(string, int, int)
 type Loaders func(context.Context, string, string) ([]string, error)
 type Match struct {
-	Report           Report
-	Total, Supported map[string]int
-	Count, All       int
+	Report                   Report
+	Total, Supported         map[string]int
+	Count, All, CoreCoverage int
 }
 type Selection struct {
 	Matches               []Match
@@ -28,8 +28,17 @@ type history struct {
 	Catalog
 	projects map[string]lookup
 	owners   map[string]lookup
+	files    content.Memo[error]
 }
 
+// A failed HEAD in one graph must not be retried for every target.
+func (h *history) Available(ctx context.Context, f content.File) error {
+	e, err := h.files.Get(ctx, fmt.Sprintf("%s:%d:%s", f.URL, f.Size, f.Hashes.SHA512), 4096, func() (error, error) { return h.Catalog.Available(ctx, f), nil })
+	if err != nil {
+		return err
+	}
+	return e
+}
 func (h *history) Project(ctx context.Context, id, mc string) (content.Project, error) {
 	a, ok := h.projects[id]
 	if !ok {
@@ -66,11 +75,12 @@ func summarize(r Report) Match {
 			m.Supported[n.Role]++
 		}
 	}
+	m.CoreCoverage = m.Supported["core"]
 	return m
 }
 func compare(a, b Match) int {
 	// A single additional core beats any number of secondary mods.
-	for _, d := range []int{b.Supported["core"] - a.Supported["core"], b.Count - a.Count,
+	for _, d := range []int{b.CoreCoverage - a.CoreCoverage, b.Supported["core"] - a.Supported["core"], b.Count - a.Count,
 		b.Supported["integration"] - a.Supported["integration"], b.Supported["addon"] - a.Supported["addon"],
 		a.Report.Blocks - b.Report.Blocks, a.Report.Warnings - b.Report.Warnings} {
 		if d != 0 {
@@ -146,7 +156,7 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 	if progress == nil {
 		progress = func(string, int, int) {}
 	}
-	h := &history{c, map[string]lookup{}, map[string]lookup{}}
+	h := &history{Catalog: c, projects: map[string]lookup{}, owners: map[string]lookup{}}
 	order := map[string]int{}
 	for i, g := range games {
 		order[g] = i
@@ -228,7 +238,7 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 		}
 		// Bound expensive CDN and graph checks. Keep looking for a complete
 		// core match even when the first twelve graphs had broken dependencies.
-		if i >= 40 || len(out.Matches) >= 12 && (p.core < cores || out.Matches[0].Supported["core"] == cores) {
+		if i >= 40 || len(out.Matches) >= 12 && (p.core < cores || out.Matches[0].CoreCoverage == cores) {
 			out.Partial = true
 			out.Notices = append(out.Notices, fmt.Sprintf("Проверено %d из %d пар с наибольшим покрытием. Для остальных доступен ручной режим.", i, len(list)))
 			break
@@ -246,9 +256,21 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 			out.Notices = append(out.Notices, p.game+" "+p.loader+" · "+err.Error())
 			continue
 		}
+		// A secondary conflict must not hide a viable core configuration.
+		// Keep the full graph and require explicit decisions before installation.
+		if p.core == cores && m.CoreCoverage < cores {
+			base := slices.DeleteFunc(slices.Clone(items), func(i content.Item) bool {
+				return i.Role != "core" && i.Role != "library" && (i.Choice == nil || !i.Choice.Exclude)
+			})
+			if len(base) < len(items) {
+				if isolated, e := Resolve(ctx, h, m.Report.Target, base); e == nil {
+					m.CoreCoverage = max(m.CoreCoverage, isolated.Supported["core"])
+				}
+			}
+		}
 		out.Matches = append(out.Matches, m)
 		slices.SortStableFunc(out.Matches, compare)
 	}
-	out.NoCommonCore = cores > 0 && (len(out.Matches) == 0 || out.Matches[0].Supported["core"] < cores)
+	out.NoCommonCore = cores > 0 && (len(out.Matches) == 0 || out.Matches[0].CoreCoverage < cores)
 	return out, ctx.Err()
 }

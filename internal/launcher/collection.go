@@ -14,11 +14,11 @@ import (
 )
 
 type Analysis struct {
-	ID               string
-	Result           collection.Report
-	Total, Supported map[string]int
-	Count, All       int
-	Changes          *install.Changes
+	ID                       string
+	Result                   collection.Report
+	Total, Supported         map[string]int
+	Count, All, CoreCoverage int
+	Changes                  *install.Changes
 }
 type snapshot struct {
 	Analysis
@@ -153,7 +153,7 @@ func (s *Service) Analyze(root, name string, t collection.Target, edit string, i
 	}
 	plans := map[string]snapshot{}
 	for _, m := range matches {
-		a := Analysis{ID: rand.Text(), Result: m.Report, Total: m.Total, Supported: m.Supported, Count: m.Count, All: m.All}
+		a := Analysis{ID: rand.Text(), Result: m.Report, Total: m.Total, Supported: m.Supported, Count: m.Count, All: m.All, CoreCoverage: m.CoreCoverage}
 		if inv != nil {
 			c := inv.Preview(m.Report)
 			a.Changes = &c

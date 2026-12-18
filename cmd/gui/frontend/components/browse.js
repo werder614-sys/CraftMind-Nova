@@ -109,7 +109,7 @@ export function setupBrowse(api, store, actions) {
     const error = s.wishError || (!wish && s.searchError);
     const loading = wish ? s.loadingWishes : s.searching;
     feedback("searchMessage",error || (loading ? "Загрузка…" : wish ?
-      (list.length ? "Сохранено без установки · " + list.length : "Здесь появятся выбранные проекты из каталога.") :
+      (s.editing ? "В рабочем списке · "+list.length : list.length ? "Сохранено без установки · " + list.length : "Здесь появятся выбранные проекты из каталога.") :
       (!s.active ? "Создайте или выберите сборку в библиотеке, чтобы сохранять желаемое." :
         list.length ? "Найдено · " + numbers.format(s.total) : "Ничего не найдено. Измените фильтры.")),Boolean(error));
     $("results").replaceChildren();
