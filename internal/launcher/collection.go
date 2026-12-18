@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"reflect"
+	"slices"
 	"time"
 
 	"craftmind.local/nova/install"
@@ -12,13 +14,17 @@ import (
 )
 
 type Analysis struct {
-	ID     string
-	Result collection.Report
+	ID                       string
+	Result                   collection.Report
+	Total, Supported         map[string]int
+	Count, All, CoreCoverage int
+	Changes                  *install.Changes
 }
 type snapshot struct {
 	Analysis
 	root, name string
 	items      []content.Item
+	inventory  *install.Inventory
 }
 
 func (s *Service) CancelAnalysis() {
@@ -51,28 +57,114 @@ func (s *Service) analysisContext() (context.Context, func(), error) {
 	}, nil
 }
 
-func (s *Service) Analyze(root, name string, t collection.Target) (Analysis, error) {
-	ctx, done, e := s.analysisContext()
-	if e != nil {
-		return Analysis{}, e
+type Suggestions struct {
+	Choices      []Analysis
+	Notices      []string
+	NoCommonCore bool
+}
+
+func (s *Service) Inspect(root, name string, progress collection.Progress) (*install.Inventory, error) {
+	ctx, done, err := s.analysisContext()
+	if err != nil {
+		return nil, err
 	}
 	defer done()
-	if _, e := install.ProjectTarget(root, name, &t); e != nil {
-		return Analysis{}, e
+	inv, err := install.Inspect(ctx, root, name, progress)
+	if err == nil {
+		s.mu.Lock()
+		s.inventory = inv
+		s.plans = nil
+		s.mu.Unlock()
 	}
-	items, e := install.Wishlist(root, name, nil, false)
+	return inv, err
+}
+
+func (s *Service) Analyze(root, name string, t collection.Target, edit string, items []content.Item, progress collection.Progress) (Suggestions, error) {
+	var out Suggestions
+	ctx, done, e := s.analysisContext()
 	if e != nil {
-		return Analysis{}, e
+		return out, e
 	}
-	result, e := collection.Analyze(ctx, content.Modrinth{}, t, items)
-	if e != nil {
-		return Analysis{}, e
+	defer done()
+	var inv *install.Inventory
+	if edit != "" {
+		s.mu.Lock()
+		inv = s.inventory
+		s.mu.Unlock()
+		if !inv.Matches(root, name, edit) || len(items) > 300 {
+			return out, content.ErrInvalid
+		}
+		for _, it := range items {
+			if it.Kind != "mod" || !it.Valid() {
+				return out, content.ErrInvalid
+			}
+		}
+	} else {
+		items, e = install.Wishlist(root, name, nil, false)
+		if e != nil {
+			return out, e
+		}
 	}
-	a := Analysis{ID: rand.Text(), Result: result}
+	if progress == nil {
+		progress = func(string, int, int) {}
+	}
+	var matches []collection.Match
+	switch {
+	case inv != nil && len(items) == 0:
+		matches = []collection.Match{{Report: collection.Report{Target: inv.Current, Nodes: []*collection.Node{}}}}
+	case t == (collection.Target{}):
+		progress("Каталог Minecraft", 0, 1)
+		games, err := install.Releases(ctx)
+		if err != nil {
+			return out, err
+		}
+		sel, err := collection.Discover(ctx, content.Modrinth{}, items, games, install.LoaderVersions, progress)
+		if err != nil {
+			return out, err
+		}
+		matches = sel.Matches
+		out.NoCommonCore = sel.NoCommonCore
+		out.Notices = sel.Notices
+	default:
+		progress("Проверяем загрузчик", 0, 1)
+		if inv == nil || inv.Current != t {
+			versions, err := install.LoaderVersions(ctx, t.MC, t.Loader)
+			if err != nil {
+				return out, err
+			}
+			if !slices.Contains(versions, t.Version) {
+				return out, content.ErrInvalid
+			}
+		}
+		progress("Проверяем версии и зависимости", 1, 1)
+		match, err := collection.Resolve(ctx, content.Modrinth{}, t, items)
+		if err != nil {
+			return out, err
+		}
+		matches = []collection.Match{match}
+		if inv == nil {
+			if _, err = install.ProjectTarget(root, name, &t); err != nil {
+				return out, err
+			}
+		}
+	}
+	if ctx.Err() != nil {
+		return out, ctx.Err()
+	}
+	plans := map[string]snapshot{}
+	for _, m := range matches {
+		a := Analysis{ID: rand.Text(), Result: m.Report, Total: m.Total, Supported: m.Supported, Count: m.Count, All: m.All, CoreCoverage: m.CoreCoverage}
+		if inv != nil {
+			c := inv.Preview(m.Report)
+			a.Changes = &c
+		}
+		plans[a.ID] = snapshot{a, root, name, items, inv}
+		out.Choices = append(out.Choices, a)
+	}
 	s.mu.Lock()
-	s.plan = snapshot{a, root, name, items}
+	s.plans = plans
 	s.mu.Unlock()
-	return a, nil
+	return out, nil
 }
 
 func (s *Service) Candidates(plan, id, text string) ([]collection.Candidate, error) {
@@ -82,7 +174,7 @@ func (s *Service) Candidates(plan, id, text string) ([]collection.Candidate, err
 	}
 	defer done()
 	s.mu.Lock()
-	p := s.plan
+	p := s.plans[plan]
 	s.mu.Unlock()
 	if p.ID == "" || p.ID != plan {
 		return nil, content.ErrInvalid
@@ -90,11 +182,11 @@ func (s *Service) Candidates(plan, id, text string) ([]collection.Candidate, err
 	return collection.Candidates(ctx, content.Modrinth{}, p.Result.Target, p.items, id, text)
 }
 
-func (s *Service) InstallCollection(id, name, java string) error {
+func (s *Service) InstallCollection(id, name, java string, target, external bool) error {
 	s.mu.Lock()
-	p := s.plan
+	p := s.plans[id]
 	s.mu.Unlock()
-	if id == "" || p.ID != id || p.Result.Blocks > 0 || p.Result.Files < 1 {
+	if id == "" || p.ID != id || p.Result.Blocks > 0 || p.inventory == nil && p.Result.Files < 1 {
 		return content.ErrInvalid
 	}
 	t := p.Result.Target
@@ -103,6 +195,17 @@ func (s *Service) InstallCollection(id, name, java string) error {
 		return e
 	}
 	return s.begin("install", req, "", func(ctx context.Context) error {
-		return install.InstallCollection(ctx, req, install.CollectionPlan{Project: p.name, Items: p.items, Report: p.Result}, s.progress)
+		plan := install.CollectionPlan{Project: p.name, Items: p.items, Report: p.Result}
+		if p.inventory != nil {
+			return p.inventory.Apply(ctx, req, plan, target, external, s.progress)
+		}
+		current, err := install.Wishlist(p.root, p.name, nil, false)
+		if err != nil || !reflect.DeepEqual(current, p.items) {
+			return errors.New("Список изменился. Повторите анализ.")
+		}
+		if _, err = install.ProjectTarget(p.root, p.name, &t); err != nil {
+			return err
+		}
+		return install.InstallCollection(ctx, req, plan, s.progress)
 	})
 }

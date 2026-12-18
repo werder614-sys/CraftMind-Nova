@@ -36,7 +36,7 @@ export function controls(state) {
   const item = state.instances.find(i => i.Name === state.active);
   const blocked = disabled || state.libraryRoot !== r.Root || !playerRequest(state, "") || item?.Status !== "installed";
   $("play").disabled = Boolean(blocked);
-  $("selection").textContent = item?.Name || "Выберите сборку";
+  $("selection").textContent = item?.DisplayName || item?.Name || "Выберите сборку";
   $("gameInfo").textContent = item ? description(item) : "";
   for (const button of $("instances").querySelectorAll("button")) {
     button.disabled = disabled || state.libraryRoot !== r.Root || (button.hasAttribute("data-check") && blocked);

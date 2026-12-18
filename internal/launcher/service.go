@@ -28,7 +28,8 @@ type Status struct {
 }
 
 type Service struct {
-	plan           snapshot
+	plans          map[string]snapshot
+	inventory      *install.Inventory
 	cancelAnalysis context.CancelFunc
 	ctx            context.Context
 	closeWindow    context.CancelFunc
@@ -137,7 +138,7 @@ func (a *Service) Launch(r launch.Request, check bool) error {
 func (a *Service) begin(action string, r install.Request, accountID string, work func(context.Context) error) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.closing || a.state.Busy || a.accounts.status.Busy {
+	if a.closing || a.state.Busy || a.accounts.status.Busy || a.cancelAnalysis != nil {
 		return errors.New("Дождитесь окончания операции или закройте игру.")
 	}
 	if action != "install" && accountID != a.accounts.status.View.Active {

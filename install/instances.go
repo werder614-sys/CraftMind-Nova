@@ -19,6 +19,7 @@ type Request struct {
 }
 
 type Instance struct {
+	DisplayName               string `json:",omitempty"`
 	Name, MC, Loader, Version string
 	Mods                      bool
 	Status                    string

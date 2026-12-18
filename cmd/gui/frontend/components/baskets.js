@@ -1,3 +1,4 @@
+import {projectLink} from "./details.js";
 import {$, el, cover} from "../view.js";
 
 export const roles = {
@@ -32,11 +33,12 @@ export function baskets(items, disabled, save, remove) {
       row.dataset.id = item.ID;
       // Pointer capture keeps moves inside the WebView, independent of OS
       // file drag support (disabled in production on both platforms).
-      let start;
+      let start,startTarget;
       const target = e => document.elementFromPoint(e.clientX,e.clientY)?.closest(".bin");
       row.onpointerdown = e => {
         if (disabled || e.button !== 0 || !e.isPrimary || e.target.closest("select,button")) return;
         e.preventDefault();
+        startTarget=e.target.closest("[data-project]");
         row.setPointerCapture(e.pointerId);
         start = [e.clientX,e.clientY];
       };
@@ -49,6 +51,7 @@ export function baskets(items, disabled, save, remove) {
       row.onpointerup = e => {
         const bin = target(e);
         if (start && bin && row.classList.contains("moving")) move(item,bin.dataset.role);
+        if (start && startTarget && !row.classList.contains("moving")) startTarget.click();
         end();
       };
       function end() {
@@ -71,7 +74,12 @@ export function baskets(items, disabled, save, remove) {
       title.title = item.Title;
       const description = el("div");
       description.append(title,el("small","",item.Source === "modrinth" ? "Modrinth" : "CurseForge"));
-      row.append(cover(item.Icon,item.Title),description,del,selection);
+      const icon=cover(item.Icon,item.Title);
+      if(item.Source==="modrinth"){
+        projectLink(icon,item.ID);
+        projectLink(title,item.ID);
+      }
+      row.append(icon,description,del,selection);
       cards.append(row);
     }
     board.append(box);

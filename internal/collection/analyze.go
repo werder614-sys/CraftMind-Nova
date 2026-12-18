@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	"craftmind.local/nova/internal/content"
 )
@@ -81,18 +82,28 @@ func Analyze(ctx context.Context, cat Catalog, t Target, items []content.Item) (
 		}
 		next := g.constraints()
 		if maps.Equal(next, pins) {
+			var wg sync.WaitGroup
+			slots := make(chan struct{}, 6)
 			for _, n := range g.nodes {
 				if n.Selected.ID == "" {
 					continue
 				}
-				if err := cat.Available(ctx, n.File); err != nil {
-					if errors.Is(err, content.ErrMissing) {
-						n.block("missing", "Файл версии удалён с CDN.")
-					} else {
-						n.block("error", "Не удалось подтвердить доступность или размер JAR. Повторите анализ.")
-					}
+				if ctx.Err() != nil {
+					break
 				}
+				slots <- struct{}{}
+				wg.Go(func() {
+					defer func() { <-slots }()
+					if err := cat.Available(ctx, n.File); err != nil {
+						if errors.Is(err, content.ErrMissing) {
+							n.block("missing", "Файл версии удалён с CDN.")
+						} else {
+							n.block("error", "Не удалось подтвердить доступность или размер JAR. Повторите анализ.")
+						}
+					}
+				})
 			}
+			wg.Wait()
 			return g.finish(t), ctx.Err()
 		}
 		pins = next
@@ -113,9 +124,6 @@ func (s *solver) expand(pins map[string]string) (*graph, error) {
 	for _, i := range s.items {
 		if i.Kind != "mod" {
 			continue
-		}
-		if i.Role == "" {
-			return nil, errors.New("Сначала распределите все моды по категориям.")
 		}
 		if !i.Valid() || i.Source != "modrinth" {
 			return nil, content.ErrInvalid
@@ -238,7 +246,7 @@ func (s *solver) selectVersion(n *Node, pin string) {
 		return
 	}
 	if p.Client != "required" && p.Client != "optional" {
-		n.issue("warning", "unknown", "Не указана поддержка клиента.", "", "Проверьте документацию мода.")
+		n.issue("block", "unknown", "Не указана поддержка клиента.", "", "Проверьте документацию мода.")
 	}
 	if len(p.Versions) == 0 {
 		n.block("game", "Нет версии для Minecraft "+s.target.MC)
@@ -246,6 +254,7 @@ func (s *solver) selectVersion(n *Node, pin string) {
 	}
 	// Prefer a stable release and use the publication date within a channel.
 	rank := func(v content.Version) int { return map[string]int{"release": 3, "beta": 2, "alpha": 1}[v.Type] }
+	p.Versions = slices.Clone(p.Versions)
 	slices.SortStableFunc(p.Versions, func(a, b content.Version) int {
 		if rank(a) != rank(b) {
 			return rank(b) - rank(a)
@@ -373,7 +382,7 @@ func (g *graph) inspect(n *Node) {
 		n.issue("block", "parent", "Для связки нужны как минимум два кор-мода.", "", "Добавьте кор-моды и отметьте связи или исправьте категорию.")
 	}
 	if n.Role == "addon" && len(parents) == 0 {
-		n.issue("warning", "parent", "Связь с родительским кор-модом не подтверждена.", "", "Укажите родительский мод или проверьте категорию.")
+		n.issue("block", "parent", "Связь с родительским кор-модом не подтверждена.", "", "Укажите родительский мод или проверьте категорию.")
 	}
 }
 func (g *graph) cycles() {
@@ -414,6 +423,30 @@ func (g *graph) finish(t Target) Report {
 			}
 			names[name] = n
 			r.Files++
+		}
+	}
+	// Propagate failures to parents without recursive walks through cycles.
+	for changed := true; changed; {
+		changed = false
+		for _, n := range r.Nodes {
+			if !n.active() || n.failed() {
+				continue
+			}
+			bad := func(id string) bool { d := g.byID[id]; return d == nil || d.failed() }
+			for _, e := range n.Edges {
+				if e.Kind == "required" && bad(e.ID) {
+					n.issue("block", "dependency", "Зависимость несовместима.", e.ID, "Проверьте её требования.")
+					changed = true
+					break
+				}
+			}
+			for _, id := range g.decisions[n.ID].Parents {
+				if bad(id) {
+					n.issue("block", "parent", "Кор-мод несовместим.", id, "Проверьте версию кор-мода.")
+					changed = true
+					break
+				}
+			}
 		}
 	}
 	for _, n := range r.Nodes {

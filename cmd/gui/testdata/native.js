@@ -5,7 +5,7 @@
       if (await predicate()) return;
       await new Promise(resolve => setTimeout(resolve, 40));
     }
-    throw new Error(label + " · " + ["status", "error", "catalogMessage", "accountMessage", "diagnostic"]
+    throw new Error(label + " · " + ["status", "error", "catalogMessage", "accountMessage", "diagnostic","buildStatus","libraryMessage","searchMessage"]
       .map(id => byId(id)?.textContent).join(" / "));
   }
 
@@ -102,7 +102,17 @@
     for (const [label, action] of [["Проверить", "check"], ["Играть", "play"]]) {
       const button = () => action === "play" ? byId("play") : document.querySelector('[aria-label="' + label + ' · Smoke"]');
       await until(() => button() && !button().disabled, action + " enabled");
-      button().click();
+      if(action==="play") {
+        await until(()=>!byId("refresh").disabled,"ready for context menu");
+        await api.CreateProject(byId("root").value,"Other");
+        byId("refresh").click();
+        await until(()=>!byId("refresh").disabled && document.querySelector('[aria-label="Выбрать · Other"]'),"other project");
+        document.querySelector('[aria-label="Выбрать · Other"]').click();
+        document.querySelector('[aria-label="Выбрать · Smoke"]').dispatchEvent(new MouseEvent("contextmenu",{bubbles:true}));
+        if (byId("tileMenu").hidden) throw new Error("menu closed");
+        byId("directPlay").click();
+        if (byId("selection").textContent!=="Smoke")throw new Error("wrong play target");
+      } else button().click();
       await until(() => events.some(s => s.Action === action && s.Result === "error" && !s.PID) &&
         byId("journal").open && byId("diagnostic").textContent, action + " error");
     }
@@ -145,22 +155,78 @@
       && byId("filters").hidden && !byId("browse").hidden, "project wishlist");
     byId("wishTab").click();
     await until(() => document.querySelector(".result .quiet:enabled"), "catalog");
+    const openFrom=async selector=>{
+      document.querySelector(selector).click();
+      await until(()=>byId("projectDialog").open && document.querySelector("#projectBody table"),"project "+selector);
+    };
+    byId("query").value="Sample";
+    const top=byId("app").scrollTop;
+    await openFrom(".result strong");
+    const tabs=document.querySelectorAll("#projectBody .segmented button");
+    tabs[1].click();
+    if(!document.querySelector(".detailPane img"))throw new Error("gallery");
+    tabs[2].click();
+    await until(()=>document.querySelector(".markdown h2"),"changelog");
+    tabs[3].click();
+    await until(()=>document.querySelector(".detailPane .text-button"),"version dependencies");
+    document.querySelector(".detailPane .text-button").click();
+    await until(()=>document.querySelector("#projectBody table"),"related project");
+    byId("backProject").click();
+    if(!document.querySelector(".detailPane .text-button"))throw new Error("related back");
+    byId("backProject").click();
+    if(byId("query").value!=="Sample"||byId("app").scrollTop!==top)throw new Error("catalog lost");
     document.querySelector(".result .quiet").click();
     await until(() => byId("wishCount").textContent === "1", "added");
     byId("wishTab").click();
     await until(() => document.querySelector(".wish select:enabled"), "unassigned");
+    await openFrom(".wish strong");
+    byId("backProject").click();
     byId("analyze").click();
-    if (byId("builder").open) throw new Error("unassigned accepted");
+    await until(()=>document.querySelector(".recommended .quiet"),"automatic unassigned");
+    document.querySelector(".recommended .quiet").click();
+    await openFrom(".verdict-head strong");
+    byId("backProject").click();
+    if (!byId("review")) throw new Error("missing automatic plan");
+    document.querySelector("#builder .close").click();
     const role = document.querySelector(".wish select");
     role.value = "core";
     role.dispatchEvent(new Event("change"));
     await until(() => document.querySelector('[data-role="core"] .wish select:enabled'), "classification");
     byId("analyze").click();
+    await until(()=>document.querySelector(".recommended .quiet"),"automatic core");
+    byId("manual").click();
     await until(() => !byId("resolve").disabled && byId("buildVersion").value, "target");
     byId("resolve").click();
-    await until(() => document.querySelector('[data-code="game"]') && !byId("resolve").disabled, "game verdict");
-    if (byId("review")) throw new Error("unresolved plan");
+    await until(() => byId("review") && !byId("resolve").disabled, "manual verdict");
     document.querySelector("#builder .close").click();
+    byId("navLibrary").click();
+    const menuFor = name => document.querySelector('[aria-label="Выбрать · '+name+'"]').dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:innerWidth-1,clientY:innerHeight-1}));
+    menuFor("Draft");
+    document.body.dispatchEvent(new Event("pointerdown",{bubbles:true}));
+    if(!byId("tileMenu").hidden)throw new Error("outside click");
+    menuFor("Draft");
+    if (byId("tileMenu").hidden || byId("tileMenu").getBoundingClientRect().right>innerWidth) throw new Error("active menu");
+    document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));
+    if(!byId("tileMenu").hidden) throw new Error("escape");
+    menuFor("Nova Test");
+    byId("renameTile").click();
+    byId("newTitle").value="Renamed";
+    document.querySelector("#renameForm button").click();
+    await until(()=>document.querySelector('[aria-label="Выбрать · Renamed"]') && byId("selection").textContent==="Draft","rename inactive");
+    menuFor("Smoke");
+    byId("rebuildTile").click();
+    await until(()=>!byId("working").hidden && byId("wishCount").textContent==="0","isolated edit");
+    byId("wishTab").click();
+    document.querySelector(".result .quiet").click();
+    if(byId("wishCount").textContent!=="1")throw new Error("add to edit");
+    byId("wishTab").click();
+    byId("analyze").click();
+    await until(()=>byId("review"),"current target");
+    byId("review").click();
+    if(!byId("plan").textContent.includes("x.jar"))throw new Error("preview");
+    document.querySelector("#builder .close").click();
+    document.querySelector(".wish .danger").click();
+    if(byId("wishCount").textContent!=="0")throw new Error("remove from edit");
     byId("navLibrary").click();
     document.querySelector('[aria-label="Выбрать · Smoke"]').click();
     await until(() => byId("selection").textContent === "Smoke" && !byId("play").disabled

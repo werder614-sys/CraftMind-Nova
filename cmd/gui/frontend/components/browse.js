@@ -1,3 +1,4 @@
+import {setupDetails,projectLink} from "./details.js";
 import {setupBuilder} from "./builder.js";
 import {baskets} from "./baskets.js";
 import {$, el, feedback, cover, numbers, values, controls} from "../view.js";
@@ -16,7 +17,8 @@ export const includesItem = (items, item) => items.some(i => i.Source === item.S
 
 export function setupBrowse(api, store, actions) {
   let searched = false;
-  setupBuilder(api, store, actions);
+  setupBuilder(api, store, actions, wishes);
+  setupDetails(api,store,wishes);
   function categories() {
     const kind = store.state.kind;
     $("query").placeholder = "Поиск " + types[kind][0];
@@ -45,6 +47,16 @@ export function setupBrowse(api, store, actions) {
 
   async function wishes(item, remove = false, edit = false) {
     const {libraryRoot, active} = store.state;
+    if (store.state.editing) {
+      if (!item || item.Kind!=="mod") return;
+      const list = [...store.state.wishes];
+      const index = list.findIndex(i=>i.ID===item.ID && i.Source===item.Source);
+      if (remove && index>=0) list.splice(index,1);
+      else if (edit && index>=0) list[index] = item;
+      else if (!remove && index<0) list.push(item);
+      store.update({wishes:list});
+      return;
+    }
     const current = store.query("wishes");
     if (!active) {
       store.update({wishes:[], loadingWishes:false, savingWish:false, wishError:""});
@@ -85,7 +97,10 @@ export function setupBrowse(api, store, actions) {
   function render(s) {
     const wish = s.showWishes;
     $("browseTitle").textContent = wish ? "Желаемое" : "Обзор";
-    $("target").textContent = s.active ? "Для сборки · " + s.active : "Сборка не выбрана";
+    $("target").textContent = s.active ? (s.editing ? "Пересборка · " : "Для сборки · ") + (s.instances.find(i=>i.Name===s.active)?.DisplayName || s.active) : "Сборка не выбрана";
+    $("working").hidden = !s.editing;
+    if (s.editing) $("working").textContent = "Рабочий список до выхода в библиотеку. Изменения применятся после подтверждения." +
+      (s.editing.Unknown?.length ? " Файлы вне анализа останутся на месте: "+s.editing.Unknown.join(", ") : "");
     $("wishCount").textContent = s.loadingWishes ? "…" : s.wishes.length;
     $("wishLabel").textContent = wish ? "К каталогу" : "Желаемое";
     $("wishTab").disabled = !s.active && !wish;
@@ -94,7 +109,7 @@ export function setupBrowse(api, store, actions) {
     const error = s.wishError || (!wish && s.searchError);
     const loading = wish ? s.loadingWishes : s.searching;
     feedback("searchMessage",error || (loading ? "Загрузка…" : wish ?
-      (list.length ? "Сохранено без установки · " + list.length : "Здесь появятся выбранные проекты из каталога.") :
+      (s.editing ? "В рабочем списке · "+list.length : list.length ? "Сохранено без установки · " + list.length : "Здесь появятся выбранные проекты из каталога.") :
       (!s.active ? "Создайте или выберите сборку в библиотеке, чтобы сохранять желаемое." :
         list.length ? "Найдено · " + numbers.format(s.total) : "Ничего не найдено. Измените фильтры.")),Boolean(error));
     $("results").replaceChildren();
@@ -109,18 +124,23 @@ export function setupBrowse(api, store, actions) {
       const title = el("strong","",item.Title);
       title.title = item.Title;
       info.append(title,el("small","",item.Author || "—"));
-      top.append(cover(item.Icon,item.Title),info);
+      const icon=cover(item.Icon,item.Title);
+      if (item.Kind==="mod" && item.Source==="modrinth") {
+        projectLink(icon,item.ID);
+        projectLink(title,item.ID);
+      }
+      top.append(icon,info);
       const meta = el("div","meta");
       meta.append(el("span","",providers[item.Source]),el("span","",numbers.format(item.Downloads)+" загрузок"));
       const tools = el("div","result-actions");
       const has = includesItem(s.wishes,item);
       const button = el("button","quiet",wish ? "Убрать из желаемого" : has ? "✓ В желаемом" : "Добавить в желаемое");
-      button.disabled = !s.active || s.savingWish || s.loadingWishes || (!wish && has);
+      button.disabled = (s.editing && item.Kind!=="mod") || !s.active || s.savingWish || s.loadingWishes || (!wish && has);
       button.onclick = () => wishes(item,wish);
       if (item.Kind === "modpack" && item.Source === "modrinth") {
         const install = el("button","solid","Установить");
         install.onclick = () => showPack(item);
-        install.disabled = locked(s);
+        install.disabled = locked(s) || Boolean(s.editing);
         tools.append(install);
       }
       tools.append(button);
@@ -133,7 +153,7 @@ export function setupBrowse(api, store, actions) {
     $("next").disabled = s.offset+12>=s.total || s.offset>=9890;
   }
   $("wishTab").onclick = () => {store.update({showWishes:!store.state.showWishes});$("app").scrollTop=0;};
-  $("navLibrary").onclick = () => store.update({page:"library"});
+  $("navLibrary").onclick = () => store.update({page:"library",editing:null});
   $("navBrowse").onclick = () => {
     store.update({page:"browse",showWishes:false});
     if (!searched) search();
@@ -163,7 +183,7 @@ export function setupBrowse(api, store, actions) {
       $("navBrowse").setAttribute("aria-current",browsing ? "page":"false");
       $("app").scrollTop = 0;
     }
-    if (state.active !== last.active || state.libraryRoot !== last.libraryRoot) {
+    if (!state.editing && (state.active !== last.active || state.libraryRoot !== last.libraryRoot || last.editing)) {
       wishes();
       return;
     }

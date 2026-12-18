@@ -14,7 +14,7 @@ import (
 	"craftmind.local/nova/internal/javaruntime"
 )
 
-const Version = "0.6.0"
+const Version = "0.7.0-dev"
 const maxMetadata = 64 << 20
 
 var Client = &http.Client{
