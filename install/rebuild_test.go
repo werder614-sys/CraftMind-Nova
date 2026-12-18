@@ -73,6 +73,23 @@ func TestIncrementalRebuild(t *testing.T) {
 	}
 	check("mods/extra.jar", "manual")
 	inv.hashes["extra.jar"] = fmt.Sprintf("%x", sha512.Sum512([]byte("manual")))
+	clone := r
+	clone.Name = "Copy"
+	if e := inv.Apply(t.Context(), clone, next, false, true, nil); e != nil {
+		t.Fatal(e)
+	}
+	check("mods/first.jar", "first")
+	if _, e := Installed(r.Root, clone.Name); e != nil {
+		t.Fatal(e)
+	}
+	for _, p := range []string{"saves/world/level.dat", "config/a", "screenshots/b", "mods/next.jar", "mods/extra.jar"} {
+		if _, e := root.Stat("instances/Copy/" + p); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if inv.Apply(t.Context(), clone, next, false, true, nil) == nil {
+		t.Fatal("copy overwritten")
+	}
 	if err = inv.Apply(t.Context(), r, next, false, true, nil); err != nil {
 		t.Fatal(err)
 	}

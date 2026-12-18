@@ -22,7 +22,7 @@ func TestInstallerCatalog(t *testing.T) {
 		 <version>1.21.1-52.1.9</version><version>1.21.1-52.1.10</version>
 		 <version>1.21.11-61.0.0</version><version>1.21.1-52.1.10</version>
 		 <version>21.1.5</version><version>21.1.268</version><version>21.1.12-beta</version>
-		 <version>21.10.2</version>
+		 <version>21.10.2</version><version>26.2.0.58</version><version>26.2.1.1</version><version>26.2.0.111-beta</version>
 		</versions></versioning></metadata>`), nil
 	})
 	for kind, want := range map[string][]string{"forge": {"52.1.10", "52.1.9"}, "neoforge": {"21.1.268", "21.1.5"}} {
@@ -30,6 +30,9 @@ func TestInstallerCatalog(t *testing.T) {
 		if err != nil || !slices.Equal(got, want) {
 			t.Fatal(kind, got, err)
 		}
+	}
+	if got, e := LoaderVersions(t.Context(), "26.2", "neoforge"); e != nil || !slices.Equal(got, []string{"26.2.0.58"}) {
+		t.Fatal(got, e)
 	}
 	if _, err := installerFor("1.21.1", "neoforge", "21.10.0"); err == nil {
 		t.Fatal("mismatched version")

@@ -42,7 +42,8 @@ func allowedPackPath(p string) bool {
 	if safe(p) != nil || len(p) > 400 {
 		return false
 	}
-	if p == "options.txt" {
+	switch p {
+	case "options.txt", "icon.png", "optionsof.txt", "optionsshaders.txt", "servers.dat", "options.amecsapi.txt", "config.json", "pack.mcmeta":
 		return true
 	}
 	dir, _, ok := strings.Cut(p, "/")
@@ -52,7 +53,7 @@ func allowedPackPath(p string) bool {
 	switch dir {
 	case "mods":
 		return strings.ToLower(path.Ext(p)) == ".jar"
-	case "config", "resourcepacks", "shaderpacks", "defaultconfigs", "kubejs", "scripts":
+	case "config", "resourcepacks", "shaderpacks", "defaultconfigs", "kubejs", "scripts", "patchouli_books", "resources", "global_packs", "global_data_packs", "openloader", "fancymenu", "datapacks", "crafttweaker", "customnpcs", "schematics", "structures", "paxi":
 		return true
 	}
 	return false
@@ -69,7 +70,13 @@ func packFiles(data []byte) (packIndex, map[string]*zip.File, error) {
 	seen := map[string]bool{}
 	var bytesTotal uint64
 	for _, f := range z.File {
+		if f.Mode()&os.ModeSymlink != 0 {
+			return idx, nil, errPack
+		}
 		if f.FileInfo().IsDir() {
+			if safe(strings.TrimSuffix(f.Name, "/")) != nil {
+				return idx, nil, errPack
+			}
 			continue
 		}
 		if !f.Mode().IsRegular() || safe(f.Name) != nil || f.UncompressedSize64 > 64<<20 {
@@ -135,6 +142,7 @@ func (idx packIndex) payloads(dir string, extra map[string]*zip.File) ([]transfe
 		used[key] = true
 	}
 	var files []transfer
+	manifest := map[string]bool{}
 	var total int64
 	for _, f := range idx.Files {
 		switch f.Env.Client {
@@ -145,8 +153,12 @@ func (idx packIndex) payloads(dir string, extra map[string]*zip.File) ([]transfe
 			return nil, errPack
 		}
 		key := strings.ToLower(f.Path)
-		if !allowedPackPath(f.Path) || used[key] || f.FileSize <= 0 || f.FileSize > maxFileSize || len(f.Hashes.SHA512) != 128 {
+		if !allowedPackPath(f.Path) || manifest[key] || (used[key] && extra[f.Path] == nil) || f.FileSize <= 0 || f.FileSize > maxFileSize || len(f.Hashes.SHA512) != 128 {
 			return nil, errPack
+		}
+		manifest[key] = true
+		if extra[f.Path] != nil {
+			continue
 		}
 		total += f.FileSize
 		if total > 8<<30 {
@@ -225,6 +237,13 @@ func InstallPack(ctx context.Context, r PackRequest, report func(Progress)) erro
 	return unpack(ctx, root, r, a, report)
 }
 
+func packCache(f transfer) string {
+	if strings.HasSuffix(strings.ToLower(f.path), ".jar") {
+		return "cache/collection/" + f.digest + ".jar"
+	}
+	return "cache/modpack-files/" + f.digest
+}
+
 func unpack(ctx context.Context, root *os.Root, r PackRequest, a content.Archive, report func(Progress)) error {
 	archive := "cache/modpacks/" + a.SHA512 + ".mrpack"
 	t := transfer{archive, a.URL, a.SHA512, a.Size}
@@ -255,7 +274,22 @@ func unpack(ctx context.Context, root *os.Root, r PackRequest, a content.Archive
 	i := r.Item
 	info := &PackInfo{ID: i.ID, Source: i.Source, Title: i.Title, Author: i.Author, Icon: i.Icon, ReleaseID: r.ReleaseID, Number: a.Number}
 	record := Instance{Name: r.Name, MC: config.MC, Loader: config.Loader, Version: config.Version, Status: "installed", Pack: info}
-	return publishClient(ctx, root, config, stage, files, record, report, func() error {
+	// Cache by content, never hardlink mutable client files to the shared cache.
+	var downloads []transfer
+	seen := map[string]bool{}
+	for _, f := range files {
+		f.path = packCache(f)
+		if !seen[f.path] {
+			seen[f.path] = true
+			downloads = append(downloads, f)
+		}
+	}
+	return publishClient(ctx, root, config, stage, downloads, record, report, func() error {
+		for _, f := range files {
+			if e := copyChecked(ctx, root, packCache(f), f.path, f.digest); e != nil {
+				return e
+			}
+		}
 		for name, file := range extra {
 			if err := installOverride(ctx, root, stage+"/"+name, file); err != nil {
 				return err

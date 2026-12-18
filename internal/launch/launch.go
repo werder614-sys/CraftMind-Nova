@@ -128,6 +128,11 @@ func prepareClient(ctx context.Context, r Request, game install.Game, player aut
 			c.Close()
 		}
 	}()
+	for _, child := range []string{"java", "jna", "lwjgl", "netty"} {
+		if e := os.Mkdir(filepath.Join(temp, child), 0700); e != nil {
+			return nil, e
+		}
+	}
 	count, err := extractNatives(ctx, r.Root, temp, game.Libraries)
 	if err != nil {
 		return nil, err

@@ -2,8 +2,9 @@ package content
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
 	"net/http"
+	"net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -78,14 +79,16 @@ var rate struct {
 	sync.Mutex
 	next, paused time.Time
 }
-var errLimit = errors.New("Лимит Modrinth исчерпан. Повторите позже.")
+var slots = make(chan struct{}, 5)
 
 func waitAPI(ctx context.Context) error {
 	for {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		rate.Lock()
-		if time.Now().Before(rate.paused) {
-			rate.Unlock()
-			return errLimit
+		if rate.paused.After(rate.next) {
+			rate.next = rate.paused
 		}
 		delay := time.Until(rate.next)
 		if delay <= 0 {
@@ -105,14 +108,52 @@ func observeAPI(r *http.Response) {
 	if r.StatusCode != 429 && r.Header.Get("X-Ratelimit-Remaining") != "0" {
 		return
 	}
-	sec, _ := strconv.Atoi(r.Header.Get("Retry-After"))
-	if sec <= 0 {
-		sec, _ = strconv.Atoi(r.Header.Get("X-Ratelimit-Reset"))
-	}
-	if sec <= 0 || sec > 3600 {
-		sec = 60
+	value := r.Header.Get("Retry-After")
+	until, err := http.ParseTime(value)
+	if err != nil {
+		sec, err := strconv.Atoi(value)
+		if err != nil || sec < 0 {
+			sec, err = strconv.Atoi(r.Header.Get("X-Ratelimit-Reset"))
+			if err != nil || sec <= 0 {
+				sec = 60
+			}
+		}
+		until = time.Now().Add(time.Duration(min(sec, 86400*365)) * time.Second)
 	}
 	rate.Lock()
-	rate.paused = time.Now().Add(time.Duration(sec) * time.Second)
+	if until.After(rate.paused) {
+		rate.paused = until
+	}
 	rate.Unlock()
+}
+
+func (m *Memo[T]) cached(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e := m.entries[id]
+	return e != nil && (e.ready != nil || time.Now().Before(e.expires))
+}
+
+// Prime the shared cache. Missing records still get a definitive per-ID lookup.
+func (Modrinth) Prefetch(ctx context.Context, ids []string) {
+	var pending []string
+	for _, id := range ids {
+		if ident.MatchString(id) && !projects.cached(id) {
+			pending = append(pending, id)
+		}
+	}
+	for len(pending) > 1 {
+		n := min(len(pending), 40)
+		data, _ := json.Marshal(pending[:n])
+		pending = pending[n:]
+		var list []Project
+		if read(ctx, origin+"projects?ids="+url.QueryEscape(string(data)), "", &list) != nil {
+			return
+		}
+		for _, p := range list {
+			if p.Kind == "mod" && ident.MatchString(p.ID) && p.Title != "" {
+				projects.Get(ctx, p.ID, 300, func() (Project, error) { return p, nil })
+			}
+		}
+	}
 }

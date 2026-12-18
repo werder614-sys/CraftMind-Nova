@@ -26,6 +26,8 @@ The desktop now supports empty projects, library cards, Modrinth discovery and s
 
 The [development build](docs/AUTOMATIC.md) compares Minecraft and loader pairs, prioritizes cores, shows declared conflicts and lets players approve incremental rebuilds. In-app project pages expose the requirements of each published version.
 
+The solver now checks the entire discovered loader/game domain, considers alternative implementations before target selection and follows technical dependencies independently of wishlist roles. [Measured run and Windows acceptance](docs/AUTOMATIC.md#measured-run).
+
 ## Next verification milestones
 
 ### Windows acceptance test
@@ -48,8 +50,8 @@ Follow the [manual acceptance steps](docs/AUTHENTICATION.md#manual-acceptance) w
 ### Build a pack from the player's mod list
 
 1. Allow fine-grained priorities beyond the five current roles.
-2. Expand the bounded search with additional configuration pages and wider version backtracking.
-3. Exercise large real collections across more loaders, including simultaneous pins and partial metadata.
+2. Expand port evidence and support additional version grammars and cross-project conflict sets.
+3. Test larger collections with missing metadata, verify installed mod requirements beyond Fabric and validate year-based NeoForge installers.
 4. Add a recovery interface for interrupted rebuilds. Verify world loading on disposable copies.
 
 ### Later work

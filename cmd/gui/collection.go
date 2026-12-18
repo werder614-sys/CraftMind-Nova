@@ -18,7 +18,10 @@ func (a *App) analysisProgress(phase string, n, total int) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if !a.closed && a.window != nil {
-		wr.EventsEmit(a.window, "nova:analysis", fmt.Sprintf("%s · %d/%d", phase, n, total))
+		if total > 0 {
+			phase = fmt.Sprintf("%s · %d/%d", phase, n, total)
+		}
+		wr.EventsEmit(a.window, "nova:analysis", phase)
 	}
 }
 func (a *App) Analyze(root, name string, t collection.Target, edit string, items []content.Item) (launcher.Suggestions, error) {
@@ -53,8 +56,8 @@ func (a *App) OpenInstance(root, name string) error {
 }
 func (a *App) CancelAnalysis() { a.service.CancelAnalysis() }
 
-func (a *App) Candidates(plan, id, text string) ([]collection.Candidate, error) {
-	return a.service.Candidates(plan, id, text)
+func (a *App) Candidates(plan, id, text string, global bool) ([]collection.Candidate, error) {
+	return a.service.Candidates(plan, id, text, global)
 }
 
 func (a *App) InstallCollection(id, name, java string, target, external bool) (launcher.Status, error) {

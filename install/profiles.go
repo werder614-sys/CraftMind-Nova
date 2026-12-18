@@ -195,7 +195,13 @@ func inherit(base, child Profile) (Profile, error) {
 	base.Arguments.Game = append(base.Arguments.Game, child.Arguments.Game...)
 	base.Arguments.JVM = append(base.Arguments.JVM, child.Arguments.JVM...)
 	base.Libraries = mergeLibraries(child.Libraries, base.Libraries)
-	if child.JavaVersion != (JavaVersion{}) {
+	if child.JavaVersion != (JavaVersion{}) && child.JavaVersion.MajorVersion >= base.JavaVersion.MajorVersion {
+		if child.JavaVersion.Component == "" && child.JavaVersion.MajorVersion == base.JavaVersion.MajorVersion {
+			child.JavaVersion = base.JavaVersion
+		}
+		if err := child.JavaVersion.Validate(); err != nil {
+			return Profile{}, err
+		}
 		base.JavaVersion = child.JavaVersion
 	}
 	return base, nil
@@ -255,5 +261,8 @@ func Prepare(ctx context.Context, dir, name, javaPath string, report func(Progre
 		}
 		return nil
 	})
+	if err == nil && i.Loader == "fabric" {
+		err = checkFabricRuntime(ctx, game)
+	}
 	return game, err
 }

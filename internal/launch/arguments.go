@@ -46,6 +46,7 @@ func expand(raw []json.RawMessage, host install.Platform, features map[string]bo
 }
 
 var (
+	safeOption   = regexp.MustCompile(`^--?[A-Za-z][A-Za-z0-9._+-]{0,62}$`)
 	placeholder  = regexp.MustCompile(`\$\{[^{}]*\}`)
 	moduleOption = regexp.MustCompile(`^[A-Za-z0-9_.]+/[A-Za-z0-9_.]+=[A-Za-z0-9_.,-]+$`)
 	moduleList   = regexp.MustCompile(`^-D(ignoreList|mergeModules)=[A-Za-z0-9_.,;$\{\}-]+$`)
@@ -105,7 +106,10 @@ func validateJVM(args []string, libs map[string]bool) error {
 			if i >= len(args) || args[i] != "ALL-MODULE-PATH" {
 				return errors.New("invalid module selection")
 			}
-		case "-XstartOnFirstThread", "-Xss1M", "-XX:+UnlockDiagnosticVMOptions", "-XX:-UseBASE64Intrinsics",
+		case "--sun-misc-unsafe-memory-access=allow", "--enable-native-access=ALL-UNNAMED",
+			"-Djava.library.path=${natives_directory}/java", "-Djna.tmpdir=${natives_directory}/jna",
+			"-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}/lwjgl", "-Dio.netty.native.workdir=${natives_directory}/netty",
+			"-XstartOnFirstThread", "-Xss1M", "-XX:+UnlockDiagnosticVMOptions", "-XX:-UseBASE64Intrinsics",
 			"-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump",
 			"-Djava.library.path=${natives_directory}", "-Djna.tmpdir=${natives_directory}",
 			"-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}", "-Dio.netty.native.workdir=${natives_directory}",
@@ -114,7 +118,11 @@ func validateJVM(args []string, libs map[string]bool) error {
 			"-DFabricMcEmu= net.minecraft.client.main.Main ":
 		default:
 			if !moduleList.MatchString(a) {
-				return errors.New("unsupported JVM option in version metadata")
+				key, _, _ := strings.Cut(a, "=")
+				if !safeOption.MatchString(key) {
+					key = "[redacted]"
+				}
+				return fmt.Errorf("unsupported JVM option %s at arguments.jvm[%d]", key, i)
 			}
 			if strings.Contains(strings.ReplaceAll(a, "${version_name}", ""), "$") {
 				return errors.New("unsupported module placeholder")
@@ -206,7 +214,7 @@ func commandArgs(game install.Game, root, natives string, player auth.Identity, 
 		return nil, 0, err
 	}
 	if err := validateJVM(jvm, libs); err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("profile %s (base %s): %w", p.ID, p.InheritsFrom, err)
 	}
 	// BootstrapLauncher must ignore the unpatched client by its actual
 	// filename. Nova shares <mc>.jar between child profiles instead of

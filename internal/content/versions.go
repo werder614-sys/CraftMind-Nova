@@ -47,9 +47,10 @@ func probe(ctx context.Context, f File) error {
 }
 
 type Edge struct {
-	ID   string `json:"project_id"`
-	Pin  string `json:"version_id"`
-	Kind string `json:"dependency_type"`
+	Range string `json:"version_range,omitempty"`
+	ID    string `json:"project_id"`
+	Pin   string `json:"version_id"`
+	Kind  string `json:"dependency_type"`
 }
 type File struct {
 	Filename, URL string
@@ -58,6 +59,7 @@ type File struct {
 	Hashes        struct{ SHA512 string }
 }
 type Version struct {
+	LoaderRange  string `json:"loader_range,omitempty"`
 	ID           string
 	Project      string   `json:"project_id"`
 	Number       string   `json:"version_number"`
@@ -70,6 +72,7 @@ type Version struct {
 	Files        []File
 }
 type Project struct {
+	SourceURL                                string `json:"source_url"`
 	ID, Title, Slug, Description, Body, Team string
 	Downloads                                int64
 	Games                                    []string `json:"game_versions"`

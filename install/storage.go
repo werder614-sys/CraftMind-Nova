@@ -21,7 +21,10 @@ func validName(s string) bool {
 		return false
 	}
 	base, _, _ := strings.Cut(strings.ToUpper(s), ".")
-	switch strings.TrimSpace(base) {
+	base = strings.TrimSpace(base)
+	switch base {
+	case "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³":
+		return false
 	case "CON", "NUL", "AUX", "PRN", "CONIN$", "CONOUT$":
 		return false
 	}

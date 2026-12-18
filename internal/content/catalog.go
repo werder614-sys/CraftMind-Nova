@@ -24,6 +24,7 @@ type Item struct {
 // Role and Choice belong to a local wishlist, never to the provider.
 type Decision struct {
 	Exclude, Defer   bool
+	Keep             bool `json:",omitempty"`
 	Replacement, Pin string
 	Parents          []string
 }
@@ -112,12 +113,37 @@ func read(ctx context.Context, address, key string, target any) error {
 	}
 	c := http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	modrinth := req.URL.Host == "api.modrinth.com"
+	var res *http.Response
 	if modrinth {
-		if e = waitAPI(ctx); e != nil {
-			return e
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		case <-ctx.Done():
+			return ctx.Err()
 		}
 	}
-	res, e := c.Do(req)
+	for attempt := 0; ; attempt++ {
+		if modrinth {
+			if e = waitAPI(ctx); e != nil {
+				return e
+			}
+		}
+		res, e = c.Do(req)
+		if modrinth && e == nil {
+			observeAPI(res)
+		}
+		if !modrinth || attempt == 2 || e == nil && res.StatusCode != 429 && res.StatusCode < 500 {
+			break
+		}
+		if e == nil {
+			res.Body.Close()
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second / 2 << attempt):
+		}
+	}
 	if e != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -125,9 +151,6 @@ func read(ctx context.Context, address, key string, target any) error {
 		return errors.New("Каталог недоступен. Проверьте подключение.")
 	}
 	defer res.Body.Close()
-	if modrinth {
-		observeAPI(res)
-	}
 	if res.StatusCode == http.StatusNotFound {
 		return ErrMissing
 	}
