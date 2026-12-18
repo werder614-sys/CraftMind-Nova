@@ -4,6 +4,7 @@ package collection
 
 import (
 	"context"
+	"craftmind.local/nova/internal/constraints"
 	"errors"
 	"fmt"
 	"maps"
@@ -299,7 +300,7 @@ func (s *solver) selectVersion(n *Node, pin string) {
 		if !slices.Contains(v.Loaders, s.target.Loader) {
 			continue
 		}
-		if !inRange(s.target.Version, v.LoaderRange) {
+		if !constraints.Matches(s.target.Version, v.LoaderRange) {
 			continue
 		}
 		matched = true
@@ -309,13 +310,13 @@ func (s *solver) selectVersion(n *Node, pin string) {
 		}
 		o := Option{v.ID, v.Number}
 		n.Options = append(n.Options, o)
-		var constraints []content.Edge
+		var relevant []content.Edge
 		for _, d := range v.Dependencies {
 			if d.Kind == "required" || d.Kind == "incompatible" {
-				constraints = append(constraints, d)
+				relevant = append(relevant, d)
 			}
 		}
-		key := fmt.Sprint(constraints)
+		key := fmt.Sprint(relevant)
 		if !signatures[key] {
 			signatures[key] = true
 			n.alternatives = append(n.alternatives, v.ID)
@@ -398,7 +399,7 @@ func (g *graph) inspect(n *Node) {
 		present := dep != nil && dep.active() && dep.Selected.ID != ""
 		switch e.Kind {
 		case "required":
-			if !present || e.Pin != "" && e.Pin != dep.Selected.ID || !inRange(dep.Selected.Number, e.Range) {
+			if !present || e.Pin != "" && e.Pin != dep.Selected.ID || !constraints.Matches(dep.Selected.Number, e.Range) {
 				n.issue("block", "dependency", "Не выполнено требование "+n.Title+" → "+e.ID+" "+e.Pin+e.Range, e.ID, "Проверьте связанные версии.")
 			} else {
 				parents[e.ID] = true
@@ -407,7 +408,7 @@ func (g *graph) inspect(n *Node) {
 				}
 			}
 		case "incompatible":
-			if present && inRange(dep.Selected.Number, e.Range) && (e.Pin == "" || e.Pin == dep.Selected.ID) {
+			if present && constraints.Matches(dep.Selected.Number, e.Range) && (e.Pin == "" || e.Pin == dep.Selected.ID) {
 				g.conflict(n, dep)
 			}
 		case "optional":

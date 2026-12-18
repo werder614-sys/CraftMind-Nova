@@ -3,6 +3,7 @@ package collection
 import (
 	"cmp"
 	"context"
+	"craftmind.local/nova/internal/constraints"
 	"craftmind.local/nova/internal/content"
 	"errors"
 	"fmt"
@@ -304,7 +305,7 @@ func possible(ctx context.Context, c Catalog, t Target, project, id string, item
 				continue
 			}
 			if !slices.ContainsFunc(dep.Versions, func(candidate content.Version) bool {
-				return (d.Pin == "" || d.Pin == candidate.ID) && inRange(candidate.Number, d.Range) && slices.Contains(candidate.Loaders, t.Loader) && inRange(t.Version, candidate.LoaderRange)
+				return (d.Pin == "" || d.Pin == candidate.ID) && constraints.Matches(candidate.Number, d.Range) && slices.Contains(candidate.Loaders, t.Loader) && constraints.Matches(t.Version, candidate.LoaderRange)
 			}) {
 				return false
 			}
@@ -371,7 +372,7 @@ func representatives(versions, ranges []string) []string {
 		}
 		var bits strings.Builder
 		for _, r := range ranges {
-			if inRange(v, r) {
+			if constraints.Matches(v, r) {
 				bits.WriteByte('1')
 			} else {
 				bits.WriteByte('0')

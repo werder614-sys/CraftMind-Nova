@@ -1,4 +1,4 @@
-package collection
+package constraints
 
 import (
 	"cmp"
@@ -10,7 +10,7 @@ import (
 var numeric = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
 
 // Only compare explicitly numeric releases. Reject unsupported constraints.
-func inRange(value, spec string) bool {
+func Matches(value, spec string) bool {
 	spec = strings.TrimSpace(spec)
 	if spec == "" || spec == "*" {
 		return true
@@ -19,7 +19,7 @@ func inRange(value, spec string) bool {
 		return false
 	}
 	if len(spec) < 2 && !numeric.MatchString(spec) {
-		return value == spec
+		return false
 	}
 	if strings.HasPrefix(spec, "[") || strings.HasPrefix(spec, "(") {
 		a, b, ok := strings.Cut(spec[1:len(spec)-1], ",")
@@ -35,7 +35,7 @@ func inRange(value, spec string) bool {
 		} else if !strings.HasSuffix(spec, ")") {
 			return false
 		}
-		return (a == "" || inRange(value, lower+strings.TrimSpace(a))) && (b == "" || inRange(value, upper+strings.TrimSpace(b)))
+		return (a == "" || Matches(value, lower+strings.TrimSpace(a))) && (b == "" || Matches(value, upper+strings.TrimSpace(b)))
 	}
 	for _, part := range strings.Fields(spec) {
 		v := strings.TrimLeft(part, "<=>")

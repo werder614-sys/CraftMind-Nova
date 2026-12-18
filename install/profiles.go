@@ -261,5 +261,8 @@ func Prepare(ctx context.Context, dir, name, javaPath string, report func(Progre
 		}
 		return nil
 	})
+	if err == nil && i.Loader == "fabric" {
+		err = checkFabricRuntime(ctx, game)
+	}
 	return game, err
 }
