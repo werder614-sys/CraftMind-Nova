@@ -82,9 +82,14 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           go test -c -o "$RUNNER_TEMP/vault.test" ./internal/vault
+          # The bus and any D-Bus activated processes must inherit the same
+          # isolated keyring directory as the daemon and the test process.
+          export HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)"
+          export GNOME_KEYRING_CONTROL="$XDG_RUNTIME_DIR/keyring"
           dbus-run-session -- bash -euo pipefail -c '
-            export HOME="$(mktemp -d)" XDG_RUNTIME_DIR="$(mktemp -d)"
             printf "%s" "$(openssl rand -hex 20)" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            gnome-keyring-daemon --start --components=secrets >/dev/null
+            gdbus wait --session --timeout 15 org.freedesktop.secrets
             NOVA_TEST_OS_VAULT=1 "$RUNNER_TEMP/vault.test" -test.v -test.timeout=30s -test.run "^TestNativeVault$"
           '
       - name: Exercise Wails bindings and events in WebView2
