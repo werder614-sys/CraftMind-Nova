@@ -140,21 +140,66 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 		if best.Report.Blocks == 0 || ctx.Err() != nil {
 			return
 		}
-		connected := map[string]bool{focus: true}
-		for changed := true; focus != "" && changed; {
-			changed = false
-			for _, n := range current.Nodes {
-				if !n.failed() {
+		// Vary a shared constraint once, then propagate it to all parents.
+		// This avoids a Cartesian product over every mod using the same API.
+		domains := map[string]map[string]bool{}
+		for _, n := range current.Nodes {
+			if !n.failed() {
+				continue
+			}
+			p, _ := c.Project(ctx, n.ID, t.MC)
+			for _, v := range p.Versions {
+				if !slices.Contains(v.Loaders, t.Loader) {
 					continue
 				}
-				for _, edge := range n.Edges {
-					if edge.Kind != "required" && edge.Kind != "incompatible" {
+				for _, edge := range v.Dependencies {
+					if edge.Kind == "required" && edge.ID != "" && edge.Pin != "" {
+						if domains[edge.ID] == nil {
+							domains[edge.ID] = map[string]bool{}
+						}
+						domains[edge.ID][edge.Pin] = true
+					}
+				}
+			}
+		}
+		for _, dep := range slices.Sorted(maps.Keys(domains)) {
+			if len(domains[dep]) < 2 || focus != "" && focus != dep {
+				continue
+			}
+			for _, pin := range slices.Sorted(maps.Keys(domains[dep])) {
+				next := maps.Clone(choice)
+				changed := false
+				for _, n := range current.Nodes {
+					if pinned[n.ID] || len(n.Options) < 2 || !slices.ContainsFunc(n.Edges, func(e content.Edge) bool { return e.Kind == "required" && e.ID == dep && e.Pin != "" && e.Pin != pin }) {
 						continue
 					}
-					if connected[n.ID] != connected[edge.ID] {
-						connected[n.ID] = true
-						connected[edge.ID] = true
-						changed = true
+					p, _ := c.Project(ctx, n.ID, t.MC)
+					byID := map[string]content.Version{}
+					for _, v := range p.Versions {
+						byID[v.ID] = v
+					}
+					for _, o := range n.Options {
+						v := byID[o.ID]
+						if !slices.ContainsFunc(v.Dependencies, func(e content.Edge) bool { return e.Kind == "required" && e.ID == dep && e.Pin != "" && e.Pin != pin }) && possible(ctx, c, t, n.ID, o.ID, items) {
+							next[n.ID] = o.ID
+							changed = true
+							break
+						}
+					}
+				}
+				if !changed || ctx.Err() != nil {
+					continue
+				}
+				key := fmt.Sprint(next)
+				if tried[key] {
+					continue
+				}
+				tried[key] = true
+				trial, e := analyze(ctx, c, t, items, next, probe)
+				if e == nil {
+					if m := summarize(trial); compare(m, best) < 0 {
+						best = m
+						bestChoice = next
 					}
 				}
 			}
@@ -174,7 +219,7 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 			}
 		}
 		for _, n := range current.Nodes {
-			if focus != "" && !connected[n.ID] || !affected[n.ID] || pinned[n.ID] || choice[n.ID] != "" || len(n.Options) < 2 {
+			if focus != "" && focus != n.ID || !affected[n.ID] || pinned[n.ID] || choice[n.ID] != "" || len(n.Options) < 2 {
 				continue
 			}
 			opts := n.alternatives
@@ -188,7 +233,7 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 				if best.Report.Blocks == 0 || ctx.Err() != nil {
 					return
 				}
-				if id == n.Selected.ID {
+				if id == n.Selected.ID || !possible(ctx, c, t, n.ID, id, items) {
 					continue
 				}
 				next := maps.Clone(choice)
@@ -208,10 +253,14 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 					bestChoice = next
 				}
 				if trial.Blocks > 0 {
-					// Continue simultaneous changes only within this conflict. Independent
-					// failures are reconsidered against the best solution on the next pass.
-					if slices.ContainsFunc(trial.Nodes, func(x *Node) bool { return x.ID == n.ID && x.failed() }) {
-						walk(trial, next, n.ID)
+					// Recursively reconsider constraints first exposed by this release.
+					for _, x := range trial.Nodes {
+						if !x.failed() || x.ID == n.ID || choice[x.ID] != "" {
+							continue
+						}
+						if !slices.ContainsFunc(current.Nodes, func(y *Node) bool { return y.ID == x.ID && y.failed() && y.Selected == x.Selected }) {
+							walk(trial, next, x.ID)
+						}
 					}
 				}
 			}
@@ -225,6 +274,43 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 		}
 	}
 	return best, ctx.Err()
+}
+
+// Discard an individual release only if a required edge cannot be met
+// by any release in this domain. Transient errors stay visible in the graph.
+func possible(ctx context.Context, c Catalog, t Target, project, id string, items []content.Item) bool {
+	p, e := c.Project(ctx, project, t.MC)
+	if e != nil {
+		return true
+	}
+	for _, v := range p.Versions {
+		if v.ID != id {
+			continue
+		}
+		for _, d := range v.Dependencies {
+			if d.Kind != "required" || d.ID == "" {
+				continue
+			}
+			for _, it := range items {
+				if it.ID == d.ID && it.Choice != nil && (it.Choice.Exclude || it.Choice.Replacement != "" || it.Choice.Pin != "" && d.Pin != "" && d.Pin != it.Choice.Pin) {
+					return false
+				}
+			}
+			dep, e := c.Project(ctx, d.ID, t.MC)
+			if e != nil {
+				if errors.Is(e, content.ErrMissing) {
+					return false
+				}
+				continue
+			}
+			if !slices.ContainsFunc(dep.Versions, func(candidate content.Version) bool {
+				return (d.Pin == "" || d.Pin == candidate.ID) && inRange(candidate.Number, d.Range) && slices.Contains(candidate.Loaders, t.Loader) && inRange(t.Version, candidate.LoaderRange)
+			}) {
+				return false
+			}
+		}
+	}
+	return true
 }
 func effective(it content.Item) string {
 	if it.Choice != nil && it.Choice.Replacement != "" {

@@ -43,7 +43,7 @@ func TestConceptSuite(t *testing.T) {
 			t.Fatal(e)
 		}
 		r, e := collection.Discover(ctx, content.Modrinth{}, items, games, install.LoaderVersions, func(phase string, n, all int) {
-			if n%10 == 0 || n == all {
+			if n%10 == 0 || n == all || os.Getenv("NOVA_VERBOSE") == "1" {
 				t.Log(phase, n, all, total.Load())
 			}
 		})

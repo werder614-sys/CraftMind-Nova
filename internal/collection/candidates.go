@@ -32,6 +32,7 @@ var ports = map[string]string{"LNytGWDc": "Xbc0uyRg", "Xbc0uyRg": "LNytGWDc"}
 
 type Proposal struct{ Original, From, ID, Title, Basis string }
 
+var portDescription = regexp.MustCompile(`(?i)\bport(ed|ing)?\b`)
 var portTitle = regexp.MustCompile(`(?i)\b(neoforge|fabric|quilt|forge|reforged)\b`)
 var decorations = regexp.MustCompile(`(?i)\b(neoforge|fabric|quilt|forge|port|fork|unofficial|for|on|edition|reforged|forked)\b|[^a-zA-Z0-9]+`)
 
@@ -56,11 +57,11 @@ func hint(p content.Project, i content.Item) string {
 	}
 	same := stem(p.Title) != "" && stem(i.Title) == stem(p.Title)
 	ref := strings.Contains(text, strings.ToLower(p.Title))
-	if same || ref {
+	if same || ref && (strings.Contains(text, " of "+strings.ToLower(p.Title)) || strings.Contains(text, " from "+strings.ToLower(p.Title))) {
 		if strings.Contains(text, "fork") {
 			return "предполагаемый форк"
 		}
-		if strings.Contains(text, "port") || same && portTitle.MatchString(i.Title) && !strings.EqualFold(p.Title, i.Title) {
+		if portDescription.MatchString(text) || same && portTitle.MatchString(i.Title) && !strings.EqualFold(p.Title, i.Title) {
 			return "предполагаемый порт"
 		}
 	}

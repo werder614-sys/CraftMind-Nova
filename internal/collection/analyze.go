@@ -229,6 +229,10 @@ func (s *solver) expand(pins map[string]string) (*graph, error) {
 			g.required[e.ID] = append(g.required[e.ID], n)
 			dep := g.byID[e.ID]
 			if dep == nil {
+				if sibling := ports[e.ID]; sibling != "" && g.byID[sibling] != nil {
+					n.issue("block", "dependency", "Требуется другая реализация родительского мода.", e.ID, "Выберите соответствующий порт и повторите анализ.")
+					continue
+				}
 				// Do not silently add an explicitly excluded or replaced original.
 				if slices.ContainsFunc(g.nodes, func(x *Node) bool { return x.Original == e.ID }) {
 					n.issue("block", "dependency", "Исключена или заменена обязательная зависимость.", e.ID, "Верните исходный проект или смените версию родительского мода.")
