@@ -2,9 +2,9 @@ package collection
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
-	"sync"
 
 	"craftmind.local/nova/internal/content"
 )
@@ -26,87 +26,163 @@ type Candidate struct {
 	ID, Title, Icon, Version, Basis string
 	Blocks, Warnings                int
 }
-type cacheEntry struct {
-	mu sync.Mutex
-	Catalog
-	entries map[string]lookup
-	files   map[string]error
-}
 
-func (c *cacheEntry) Available(ctx context.Context, f content.File) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if err, ok := c.files[f.URL]; ok {
-		return err
+// Registry entries establish a relationship, never binary compatibility.
+var ports = map[string]string{"LNytGWDc": "Xbc0uyRg", "Xbc0uyRg": "LNytGWDc"}
+
+type Proposal struct{ Original, From, ID, Title, Basis string }
+
+var portTitle = regexp.MustCompile(`(?i)\b(neoforge|fabric|quilt|forge|reforged)\b`)
+var decorations = regexp.MustCompile(`(?i)\b(neoforge|fabric|quilt|forge|port|fork|unofficial|for|on|edition|reforged|forked)\b|[^a-zA-Z0-9]+`)
+
+func stem(s string) string { return strings.ToLower(decorations.ReplaceAllString(s, "")) }
+func hint(p content.Project, i content.Item) string {
+	if i.ID == p.ID {
+		return ""
 	}
-	err := c.Catalog.Available(ctx, f)
-	c.files[f.URL] = err
-	return err
-}
-
-func (c *cacheEntry) Project(ctx context.Context, id, mc string) (content.Project, error) {
-	if cached, ok := c.entries[id]; ok {
-		return cached.p, cached.err
+	text := strings.ToLower(i.Title + " " + i.Description)
+	for _, negative := range []string{"addon", "add-on", "add on", "library for", "extension for", "requires " + strings.ToLower(p.Title)} {
+		if strings.Contains(text, negative) {
+			return ""
+		}
 	}
-	p, e := c.Catalog.Project(ctx, id, mc)
-	c.entries[id] = lookup{p, e}
-	return p, e
+	if i.ID == ports[p.ID] {
+		return "порт · реестр проектов"
+	}
+	for _, name := range []string{suggestions[p.ID], suggestions[p.Slug]} {
+		if name != "" && strings.EqualFold(i.Title, name) {
+			return "возможный аналог · подсказка"
+		}
+	}
+	same := stem(p.Title) != "" && stem(i.Title) == stem(p.Title)
+	ref := strings.Contains(text, strings.ToLower(p.Title))
+	if same || ref {
+		if strings.Contains(text, "fork") {
+			return "предполагаемый форк"
+		}
+		if strings.Contains(text, "port") || same && portTitle.MatchString(i.Title) && !strings.EqualFold(p.Title, i.Title) {
+			return "предполагаемый порт"
+		}
+	}
+	return ""
+}
+func alternatives(ctx context.Context, cat SearchCatalog, h *history, t Target, items []content.Item, it content.Item, text string) ([]Proposal, error) {
+	p, err := h.Project(ctx, it.ID, "")
+	if err != nil {
+		if suggestions[it.ID] == "" {
+			return nil, err
+		}
+		p = content.Project{ID: it.ID, Title: it.Title}
+	}
+	q := content.Query{Text: strings.TrimSpace(text), Kind: "mod", MC: t.MC, Loader: t.Loader, Sort: "relevance", Source: "modrinth"}
+	if q.Text == "" {
+		q.Text = suggestions[it.ID]
+		if q.Text == "" {
+			q.Text = suggestions[p.Slug]
+		}
+		if q.Text == "" {
+			q.Text = p.Title
+		}
+	}
+	page, err := cat.Search(ctx, q)
+	hits := slices.Clone(page.Items)
+	if id := ports[p.ID]; id != "" {
+		hits = append(hits, content.Item{ID: id})
+	}
+	var out []Proposal
+	seen := map[string]bool{}
+	for _, hit := range hits {
+		basis := hint(p, hit)
+		if basis == "" || seen[hit.ID] || slices.ContainsFunc(items, func(m content.Item) bool { return m.ID == hit.ID || m.Choice != nil && m.Choice.Replacement == hit.ID }) {
+			continue
+		}
+		seen[hit.ID] = true
+		a, e := h.Project(ctx, hit.ID, "")
+		if e != nil {
+			err = e
+			continue
+		}
+		if a.Client == "unsupported" || slices.Contains(a.Categories, "library") {
+			continue
+		}
+		if a.SourceURL != "" && a.SourceURL == p.SourceURL || a.Team != "" && a.Team == p.Team {
+			basis += " · общий репозиторий или команда"
+		}
+		if p.Slug != "" && strings.Contains(a.Body, "/mod/"+p.Slug) {
+			basis += " · ссылка на оригинал"
+		}
+		viable := false
+		addon := false
+		for _, v := range a.Versions {
+			if t.Loader != "" && (!slices.Contains(v.Loaders, t.Loader) || !slices.Contains(v.Games, t.MC)) {
+				continue
+			}
+			if _, ok := v.Artifact(); !ok {
+				continue
+			}
+			viable = true
+			for _, d := range v.Dependencies {
+				if d.Kind == "required" && d.ID == p.ID {
+					addon = true
+				}
+			}
+		}
+		if viable && !addon {
+			out = append(out, Proposal{p.ID, p.Title, a.ID, a.Title, basis})
+		}
+	}
+	return out, err
 }
 
-// Each candidate is evaluated in a temporary copy of the complete collection.
-// Unrelated blockers remain visible in the preview.
+func replaceItem(i content.Item, id string) content.Item {
+	d := content.Decision{Replacement: id}
+	if i.Choice != nil {
+		d.Parents = i.Choice.Parents
+	}
+	i.Choice = &d
+	return i
+}
+
 func Candidates(ctx context.Context, cat SearchCatalog, t Target, items []content.Item, id, text string) ([]Candidate, error) {
 	index := slices.IndexFunc(items, func(i content.Item) bool { return i.ID == id && i.Kind == "mod" && i.Source == "modrinth" })
 	if index < 0 {
 		return nil, content.ErrInvalid
 	}
-	cached := &cacheEntry{sync.Mutex{}, cat, map[string]lookup{}, map[string]error{}}
-	q := content.Query{Text: strings.TrimSpace(text), Kind: "mod", MC: t.MC, Loader: t.Loader, Sort: "relevance", Source: "modrinth"}
-	basis := "по вашему запросу"
-	if q.Text == "" {
-		q.Text = suggestions[id]
-		basis = "по подсказке из таблицы"
-		if q.Text == "" {
-			p, e := cached.Project(ctx, id, t.MC)
-			q.Text = suggestions[p.Slug]
-			if q.Text == "" {
-				if e == nil && len(p.Categories) > 0 {
-					q.Category = p.Categories[0]
-					basis = "общая категория " + q.Category
-				} else {
-					q.Text = items[index].Title
-					basis = "по названию"
-				}
-			}
-		}
-	}
-	page, err := cat.Search(ctx, q)
+	h := newHistory(cat)
+	proposals, err := alternatives(ctx, cat, h, t, items, items[index], text)
 	if err != nil {
 		return nil, err
 	}
 	out := []Candidate{}
 	trial := slices.Clone(items)
-	checked := 0
-	for _, i := range page.Items {
-		if i.ID == id || slices.ContainsFunc(items, func(m content.Item) bool { return m.ID == i.ID || m.Choice != nil && m.Choice.Replacement == i.ID }) {
+	for _, p := range proposals {
+		a, _ := h.Project(ctx, p.ID, "")
+		if t.Loader == "" {
+			var pairs []string
+			for _, v := range a.Versions {
+				if _, ok := v.Artifact(); !ok {
+					continue
+				}
+				for _, l := range v.Loaders {
+					for _, g := range v.Games {
+						key := l + " " + g
+						if !slices.Contains(pairs, key) {
+							pairs = append(pairs, key)
+						}
+					}
+				}
+			}
+			out = append(out, Candidate{p.ID, p.Title, a.Icon, strings.Join(pairs, ", "), p.Basis, 0, 0})
 			continue
 		}
-		checked++
-		if checked > 5 {
-			break
+		trial[index] = replaceItem(items[index], p.ID)
+		m, e := Resolve(ctx, h, t, trial)
+		if e != nil {
+			return nil, e
 		}
-		d := content.Decision{Replacement: i.ID}
-		if old := items[index].Choice; old != nil {
-			d.Parents = old.Parents
-		}
-		trial[index].Choice = &d
-		r, err := Analyze(ctx, cached, t, trial)
-		if err != nil {
-			return nil, err
-		}
-		for _, n := range r.Nodes {
-			if n.Original == id && n.Selected.ID != "" && n.ID == i.ID && cached.files[n.File.URL] == nil {
-				out = append(out, Candidate{i.ID, n.Title, n.Icon, n.Selected.Number, basis, r.Blocks, r.Warnings})
+		for _, n := range m.Report.Nodes {
+			if n.Original == id && n.Selected.ID != "" && !slices.ContainsFunc(n.Issues, func(i Issue) bool { return i.Code == "missing" || i.Code == "error" }) {
+				out = append(out, Candidate{p.ID, p.Title, n.Icon, n.Selected.Number, p.Basis, m.Report.Blocks, m.Report.Warnings})
 			}
 		}
 	}

@@ -62,6 +62,9 @@ func (h *history) VersionProject(ctx context.Context, id string) (string, error)
 	return a.p.ID, a.err
 }
 
+func newHistory(c Catalog) *history {
+	return &history{Catalog: c, projects: map[string]lookup{}, owners: map[string]lookup{}}
+}
 func summarize(r Report) Match {
 	m := Match{Report: r, Total: map[string]int{}, Supported: map[string]int{}}
 	for _, n := range r.Nodes {
