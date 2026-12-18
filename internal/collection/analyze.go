@@ -23,6 +23,9 @@ type Target struct{ MC, Loader, Version string }
 type Issue struct{ Level, Code, Reason, Related, Suggest string }
 type Option struct{ ID, Number string }
 type Node struct {
+	RequiredBy                                      []string
+	Published                                       string
+	alternatives                                    []string
 	ID, Original, Role, Title, Icon, Client, Server string
 	Auto, Excluded, Unused                          bool
 	Selected                                        Option
@@ -32,6 +35,8 @@ type Node struct {
 	Issues                                          []Issue
 }
 type Report struct {
+	Proposals               []Proposal
+	Incomplete              bool
 	Target                  Target
 	Nodes                   []*Node
 	Blocks, Warnings, Files int
@@ -65,23 +70,35 @@ type solver struct {
 	items    []content.Item
 	projects map[string]lookup
 	owners   map[string]string
+	prefer   map[string]string
 }
 
 func Analyze(ctx context.Context, cat Catalog, t Target, items []content.Item) (Report, error) {
+	return analyze(ctx, cat, t, items, nil, true)
+}
+func analyze(ctx context.Context, cat Catalog, t Target, items []content.Item, prefer map[string]string, probe bool) (Report, error) {
 	if t.MC == "" || t.Loader == "" || t.Version == "" {
 		return Report{}, errors.New("Укажите версию Minecraft и загрузчик.")
 	}
-	s := solver{ctx, cat, t, items, map[string]lookup{}, map[string]string{}}
+	s := solver{ctx, cat, t, items, map[string]lookup{}, map[string]string{}, prefer}
 	pins := map[string]string{}
 	// Rebuild reachability after a transitive constraint changes a selection.
-	// A finite bound protects against oscillating or malicious version graphs.
-	for range 24 {
+	seen := map[string]bool{}
+	for {
+		key := fmt.Sprint(pins)
+		if seen[key] {
+			return Report{}, errors.New("Цикл ограничений версий. Закрепите версию или исключите конфликтующий мод.")
+		}
+		seen[key] = true
 		g, err := s.expand(pins)
 		if err != nil {
 			return Report{}, err
 		}
 		next := g.constraints()
 		if maps.Equal(next, pins) {
+			if !probe {
+				return g.finish(t), ctx.Err()
+			}
 			var wg sync.WaitGroup
 			slots := make(chan struct{}, 6)
 			for _, n := range g.nodes {
@@ -108,7 +125,6 @@ func Analyze(ctx context.Context, cat Catalog, t Target, items []content.Item) (
 		}
 		pins = next
 	}
-	return Report{}, errors.New("Требования версий меняются по кругу. Закрепите версию или исключите конфликтующий мод.")
 }
 
 type graph struct {
@@ -168,7 +184,16 @@ func (s *solver) expand(pins map[string]string) (*graph, error) {
 		if _, ok := s.projects[n.ID]; !ok && len(s.projects) >= 300 {
 			return nil, errors.New("Превышен предел анализа в 300 проектов.")
 		}
+		if pin == "" {
+			pin = s.prefer[n.ID]
+		}
 		s.selectVersion(n, pin)
+		for _, id := range g.decisions[n.ID].Parents {
+			if dep := g.byID[id]; dep != nil && dep.Unused {
+				dep.Unused = false
+				queue = append(queue, dep)
+			}
+		}
 		for j := range n.Edges {
 			e := &n.Edges[j]
 			if e.Kind == "embedded" {
@@ -212,6 +237,9 @@ func (s *solver) expand(pins map[string]string) (*graph, error) {
 				dep = &Node{ID: e.ID, Title: e.ID, Auto: true, Role: "library", Unused: true}
 				g.byID[e.ID] = dep
 				g.nodes = append(g.nodes, dep)
+			}
+			if !slices.Contains(dep.RequiredBy, n.ID) {
+				dep.RequiredBy = append(dep.RequiredBy, n.ID)
 			}
 			if dep.Unused {
 				dep.Unused = false
@@ -261,9 +289,13 @@ func (s *solver) selectVersion(n *Node, pin string) {
 		}
 		return strings.Compare(b.Date, a.Date)
 	})
+	signatures := map[string]bool{}
 	matched := false
 	for _, v := range p.Versions {
 		if !slices.Contains(v.Loaders, s.target.Loader) {
+			continue
+		}
+		if !inRange(s.target.Version, v.LoaderRange) {
 			continue
 		}
 		matched = true
@@ -273,9 +305,15 @@ func (s *solver) selectVersion(n *Node, pin string) {
 		}
 		o := Option{v.ID, v.Number}
 		n.Options = append(n.Options, o)
+		key := fmt.Sprint(v.Dependencies)
+		if !signatures[key] {
+			signatures[key] = true
+			n.alternatives = append(n.alternatives, v.ID)
+		}
 		if n.Selected.ID != "" || pin != "" && pin != v.ID {
 			continue
 		}
+		n.Published = v.Date
 		n.Selected = o
 		n.File = f
 		n.Edges = slices.Clone(v.Dependencies)
@@ -306,7 +344,7 @@ func (g *graph) constraints() map[string]string {
 				prev = e.Pin
 			}
 			if prev != e.Pin || g.decisions[e.ID].Pin != "" && g.decisions[e.ID].Pin != e.Pin {
-				n.issue("block", "conflict", "Несовместимые требования к версии "+e.Pin, e.ID, "Смените версию или снимите закрепление.")
+				n.issue("block", "conflict", "Конфликт "+n.Title+" → "+e.ID+" ("+prev+" / "+e.Pin+")", e.ID, "Смените версию или снимите закрепление.")
 				if d := g.byID[e.ID]; d != nil {
 					d.block("conflict", "Одновременно затребованы разные версии. Проверьте связанные моды.")
 				}
@@ -338,7 +376,7 @@ func (g *graph) inspect(n *Node) {
 		return
 	}
 	if n.Unused {
-		n.issue("info", "unused", "В сборку не войдёт.", "", "")
+		n.issue("info", "unused", "Возможно, библиотека не нужна. Проверьте исключение перед установкой.", "", "")
 		return
 	}
 	if n.Selected.ID == "" {
@@ -350,18 +388,16 @@ func (g *graph) inspect(n *Node) {
 		present := dep != nil && dep.active() && dep.Selected.ID != ""
 		switch e.Kind {
 		case "required":
-			if !present || e.Pin != "" && e.Pin != dep.Selected.ID {
-				n.issue("block", "dependency", "Не выполнено обязательное требование.", e.ID, "Проверьте связанные версии.")
+			if !present || e.Pin != "" && e.Pin != dep.Selected.ID || !inRange(dep.Selected.Number, e.Range) {
+				n.issue("block", "dependency", "Не выполнено требование "+n.Title+" → "+e.ID+" "+e.Pin+e.Range, e.ID, "Проверьте связанные версии.")
 			} else {
-				if dep.Role == "core" {
-					parents[e.ID] = true
-				}
+				parents[e.ID] = true
 				if dep.Auto {
 					n.issue("info", "required", "Добавлена в план.", e.ID, "")
 				}
 			}
 		case "incompatible":
-			if present && (e.Pin == "" || e.Pin == dep.Selected.ID) {
+			if present && inRange(dep.Selected.Number, e.Range) && (e.Pin == "" || e.Pin == dep.Selected.ID) {
 				g.conflict(n, dep)
 			}
 		case "optional":
@@ -372,14 +408,14 @@ func (g *graph) inspect(n *Node) {
 	}
 	for _, id := range g.decisions[n.ID].Parents {
 		p := g.byID[id]
-		if p == nil || p.Role != "core" || p.Selected.ID == "" {
+		if p == nil || p.Selected.ID == "" {
 			n.issue("block", "parent", "Отсутствует указанный кор-мод.", id, "Верните кор-мод или уточните связи.")
 		} else {
 			parents[id] = true
 		}
 	}
 	if n.Role == "integration" && len(parents) < 2 {
-		n.issue("block", "parent", "Для связки нужны как минимум два кор-мода.", "", "Добавьте кор-моды и отметьте связи или исправьте категорию.")
+		n.issue("warning", "parent", "Связи подтверждены не полностью.", "", "Уточните необходимые проекты вручную.")
 	}
 	if n.Role == "addon" && len(parents) == 0 {
 		n.issue("block", "parent", "Связь с родительским кор-модом не подтверждена.", "", "Укажите родительский мод или проверьте категорию.")
@@ -416,6 +452,11 @@ func (g *graph) finish(t Target) Report {
 	names := map[string]*Node{}
 	for _, n := range g.nodes {
 		g.inspect(n)
+		if id := ports[n.ID]; id != "" && n.active() {
+			if other := g.byID[id]; other != nil && other.active() {
+				g.conflict(n, other)
+			}
+		}
 		if n.Selected.ID != "" {
 			name := strings.ToLower(n.File.Filename)
 			if prev := names[name]; prev != nil {
@@ -454,6 +495,9 @@ func (g *graph) finish(t Target) Report {
 			n.issue("info", "ok", "По объявленным данным.", "", "")
 		}
 		for _, i := range n.Issues {
+			if i.Code == "error" || i.Code == "unknown" {
+				r.Incomplete = true
+			}
 			if i.Level == "block" {
 				r.Blocks++
 			} else if i.Level == "warning" {

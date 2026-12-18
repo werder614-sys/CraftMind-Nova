@@ -6,6 +6,7 @@ import (
 	"craftmind.local/nova/internal/content"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -96,56 +97,88 @@ func compare(a, b Match) int {
 // Try older files when a release's dependency graph fails. Never override
 // explicit pins or persist a speculative choice in the source wishlist.
 func Resolve(ctx context.Context, c Catalog, t Target, items []content.Item) (Match, error) {
-	r, err := Analyze(ctx, c, t, items)
+	return solve(ctx, c, t, items, true)
+}
+
+// Backtrack over distinct dependency sets in the failing subgraph. Version-
+// specific incoming edges also make otherwise identical releases distinct.
+func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe bool) (Match, error) {
+	pinned := map[string]bool{}
+	for _, it := range items {
+		if it.Choice != nil && it.Choice.Pin != "" {
+			pinned[effective(it)] = true
+		}
+	}
+	r, err := analyze(ctx, c, t, items, nil, probe)
 	if err != nil {
 		return Match{}, err
 	}
 	best := summarize(r)
-	trials := slices.Clone(items)
-	attempts := 0
-	for _, n := range r.Nodes {
-		if best.Report.Blocks == 0 || attempts >= 16 {
-			break
+	tried := map[string]bool{}
+	var walk func(Report, map[string]string)
+	walk = func(current Report, choice map[string]string) {
+		if best.Report.Blocks == 0 || ctx.Err() != nil {
+			return
 		}
-		if n.Auto || !n.failed() || len(n.Options) < 2 {
-			continue
-		}
-		i := slices.IndexFunc(trials, func(it content.Item) bool { return it.ID == n.Original })
-		if i < 0 {
-			continue
-		}
-		var d content.Decision
-		if trials[i].Choice != nil {
-			d = *trials[i].Choice
-		}
-		if d.Pin != "" {
-			continue
-		}
-		for _, o := range n.Options {
-			if attempts >= 16 || best.Report.Blocks == 0 {
-				break
+		affected, exact := map[string]bool{}, map[string]bool{}
+		for _, n := range current.Nodes {
+			if n.failed() {
+				affected[n.ID] = true
 			}
-			if o.ID == n.Selected.ID {
+			for _, d := range n.Edges {
+				if d.Pin != "" || d.Range != "" {
+					exact[d.ID] = true
+					if n.failed() && d.Range != "" {
+						affected[d.ID] = true
+					}
+				}
+			}
+		}
+		for _, n := range current.Nodes {
+			if !affected[n.ID] || pinned[n.ID] || choice[n.ID] != "" || len(n.Options) < 2 {
 				continue
 			}
-			attempts++
-			alt := d
-			alt.Pin = o.ID
-			before := trials[i].Choice
-			trials[i].Choice = &alt
-			test, e := Analyze(ctx, c, t, trials)
-			if ctx.Err() != nil {
-				return Match{}, ctx.Err()
+			opts := n.alternatives
+			if exact[n.ID] || probe && slices.ContainsFunc(n.Issues, func(i Issue) bool { return i.Code == "error" || i.Code == "missing" }) {
+				opts = nil
+				for _, o := range n.Options {
+					opts = append(opts, o.ID)
+				}
 			}
-			candidate := summarize(test)
-			if e == nil && compare(candidate, best) < 0 {
-				best = candidate
-			} else {
-				trials[i].Choice = before
+			for _, id := range opts {
+				if best.Report.Blocks == 0 || ctx.Err() != nil {
+					return
+				}
+				if id == n.Selected.ID {
+					continue
+				}
+				next := maps.Clone(choice)
+				next[n.ID] = id
+				key := fmt.Sprint(next)
+				if tried[key] {
+					continue
+				}
+				tried[key] = true
+				trial, e := analyze(ctx, c, t, items, next, probe)
+				if e != nil {
+					continue
+				}
+				m := summarize(trial)
+				if compare(m, best) < 0 {
+					best = m
+				}
+				walk(trial, next)
 			}
 		}
 	}
+	walk(r, map[string]string{})
 	return best, ctx.Err()
+}
+func effective(it content.Item) string {
+	if it.Choice != nil && it.Choice.Replacement != "" {
+		return it.Choice.Replacement
+	}
+	return it.ID
 }
 
 type pair struct{ game, loader string }
