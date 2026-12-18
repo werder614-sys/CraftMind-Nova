@@ -240,10 +240,18 @@ export function setupBuilder(api, store, actions, wishes) {
       if(c.TargetChanged) panel.append(el("p","warning","Смена Minecraft или загрузчика может повредить миры или нарушить совместимость настроек."));
       const target=consent(c.TargetChanged,"Разрешаю смену конфигурации с "+describe(c.Before)+" на "+describe(t));
       const external=consent(c.External?.length,"Разрешаю заменить или убрать файлы вне манифеста: "+c.External?.join(", "));
-      const validate=()=>{apply.disabled=Boolean(c.Conflicts?.length || c.TargetChanged&&!target.checked || c.External?.length&&!external.checked);};
-      external.onchange=target.onchange=validate;
+      const copy=consent(c.TargetChanged,"Создать отдельную копию и оставить исходную сборку без изменений");
+      const copyName=el("input");
+      copyName.value=name.slice(0,65)+" · Копия";
+      copyName.maxLength=80;
+      copyName.hidden=true;
+      panel.append(copyName);
+      const validate=()=>{
+        copyName.hidden=!copy.checked;
+        apply.disabled=Boolean(copy.checked&&(!copyName.value.trim()||copyName.value.trim()===name)||c.Conflicts?.length || c.TargetChanged&&!target.checked || c.External?.length&&!external.checked);};
+      copy.onchange=copyName.oninput=external.onchange=target.onchange=validate;
       validate();
-      apply.onclick=()=>actions.installCollection(analysis.ID,name,target.checked,external.checked);
+      apply.onclick=()=>actions.installCollection(analysis.ID,copy.checked?copyName.value.trim():name,target.checked,external.checked);
       panel.append(el("p","","Копия изменяемых файлов останется в backups/"+name+". Перед пересборкой закройте игру."),apply);
       results.append(panel);
       return;

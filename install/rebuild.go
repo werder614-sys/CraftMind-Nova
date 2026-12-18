@@ -209,7 +209,7 @@ func (inv *Inventory) Apply(ctx context.Context, r Request, p CollectionPlan, al
 	defer libraryMu.Unlock()
 	c := inv.Preview(p.Report)
 	t := p.Report.Target
-	if r.Validate() != nil || r.Root != inv.dir || r.Name != inv.name || p.Report.Blocks != 0 || t.MC != r.MC || t.Loader != r.Loader || t.Version != r.Version || len(c.Conflicts) > 0 || c.TargetChanged && !allowTarget || len(c.External) > 0 && !allowExternal {
+	if r.Validate() != nil || r.Root != inv.dir || len(p.Report.Proposals) > 0 || p.Report.Blocks != 0 || t.MC != r.MC || t.Loader != r.Loader || t.Version != r.Version || len(c.Conflicts) > 0 || c.TargetChanged && !allowTarget || len(c.External) > 0 && !allowExternal {
 		return content.ErrInvalid
 	}
 	root, err := os.OpenRoot(r.Root)
@@ -217,7 +217,17 @@ func (inv *Inventory) Apply(ctx context.Context, r Request, p CollectionPlan, al
 		return err
 	}
 	defer root.Close()
-	base := "instances/" + r.Name
+	base := "instances/" + inv.name
+	clone := inv.name != r.Name
+	destination := "instances/" + r.Name
+	if clone {
+		if e := checkPath(root, destination); e != nil {
+			return e
+		}
+		if _, e := root.Lstat(destination); !os.IsNotExist(e) {
+			return errors.New("Имя копии уже занято.")
+		}
+	}
 	stage := ".rebuild-" + rand.Text()
 	files, err := collectionFiles(stage, p.Report)
 	if err != nil {
@@ -257,7 +267,7 @@ func (inv *Inventory) Apply(ctx context.Context, r Request, p CollectionPlan, al
 			return err
 		}
 	}
-	inst, err := Installed(r.Root, r.Name)
+	inst, err := Installed(r.Root, inv.name)
 	if err != nil || inst.MC != inv.Current.MC || inst.Loader != inv.Current.Loader || inst.Version != inv.Current.Version {
 		return errors.New("Конфигурация изменилась. Откройте пересборку заново.")
 	}
@@ -275,6 +285,10 @@ func (inv *Inventory) Apply(ctx context.Context, r Request, p CollectionPlan, al
 	var rec map[string]json.RawMessage
 	if json.Unmarshal(raw, &rec) != nil || rec == nil {
 		return content.ErrInvalid
+	}
+	if clone {
+		rec["Name"], _ = json.Marshal(r.Name)
+		delete(rec, "DisplayName")
 	}
 	for k, v := range map[string]any{"MC": t.MC, "Loader": t.Loader, "Version": t.Version, "Mods": false} {
 		rec[k], _ = json.Marshal(v)
@@ -306,7 +320,59 @@ func (inv *Inventory) Apply(ctx context.Context, r Request, p CollectionPlan, al
 		}
 		newFiles = append(newFiles, name)
 	}
+	if clone {
+		return publishCopy(ctx, root, base, stage, destination, old)
+	}
 	return commitChanges(ctx, root, base, stage, "backups/"+r.Name+"/"+rand.Text(), old, newFiles)
+}
+
+// Build the replacement tree beside the original. Never link writable data
+// between copies or follow user-created symlinks inside an instance.
+func publishCopy(ctx context.Context, root *os.Root, base, stage, dst string, skip []string) error {
+	err := fs.WalkDir(root.FS(), base, func(file string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err = checkPath(root, file); err != nil {
+			return err
+		}
+		if file == base {
+			return nil
+		}
+		rel := strings.TrimPrefix(file, base+"/")
+		if slices.Contains(skip, rel) {
+			return nil
+		}
+		target := stage + "/" + rel
+		if d.IsDir() {
+			return root.MkdirAll(target, 0700)
+		}
+		if _, e := root.Lstat(target); !os.IsNotExist(e) {
+			return content.ErrInvalid
+		}
+		f, e := root.Open(file)
+		if e != nil {
+			return e
+		}
+		defer f.Close()
+		return atomicWrite(root, target, func(w io.Writer) error { _, e := io.Copy(w, contextReader{ctx, f}); return e })
+	})
+	if err != nil {
+		return err
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err = checkPath(root, dst); err != nil {
+		return err
+	}
+	if _, e := root.Lstat(dst); !os.IsNotExist(e) {
+		return content.ErrInvalid
+	}
+	return root.Rename(stage, dst)
 }
 
 func copyChecked(ctx context.Context, root *os.Root, src, dst, sum string) error {

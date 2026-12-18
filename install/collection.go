@@ -40,7 +40,7 @@ func InstallCollection(ctx context.Context, r Request, p CollectionPlan, report 
 		return err
 	}
 	t := p.Report.Target
-	if t.MC != r.MC || t.Loader != r.Loader || t.Version != r.Version || p.Report.Blocks != 0 || p.Report.Files == 0 {
+	if t.MC != r.MC || t.Loader != r.Loader || t.Version != r.Version || len(p.Report.Proposals) > 0 || p.Report.Blocks != 0 || p.Report.Files == 0 {
 		return content.ErrInvalid
 	}
 	if err := p.current(r.Root); err != nil {
@@ -64,7 +64,17 @@ func InstallCollection(ctx context.Context, r Request, p CollectionPlan, report 
 		return err
 	}
 	record := Instance{Name: r.Name, MC: r.MC, Loader: r.Loader, Version: r.Version, Status: "installed"}
-	return publishClient(ctx, root, r, stage, files, record, report, func() error {
+	cache := make([]transfer, len(files))
+	for j, f := range files {
+		cache[j] = f
+		cache[j].path = packCache(f)
+	}
+	return publishClient(ctx, root, r, stage, cache, record, report, func() error {
+		for _, f := range files {
+			if e := copyChecked(ctx, root, packCache(f), f.path, f.digest); e != nil {
+				return e
+			}
+		}
 		if err := p.current(r.Root); err != nil {
 			return err
 		}
