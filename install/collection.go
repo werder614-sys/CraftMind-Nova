@@ -59,31 +59,9 @@ func InstallCollection(ctx context.Context, r Request, p CollectionPlan, report 
 		return errors.New("Выберите новое имя. Исходный проект останется в библиотеке.")
 	}
 	stage := ".collection-" + rand.Text()
-	files := []transfer{}
-	seen := map[string]bool{}
-	var total int64
-	for _, n := range p.Report.Nodes {
-		if n.Selected.ID == "" {
-			continue
-		}
-		f := n.File
-		key := strings.ToLower(f.Filename)
-		if !validName(f.Filename) || seen[key] || !strings.HasSuffix(key, ".jar") || !providerURL(f.URL) || !strings.HasPrefix(f.URL, "https://cdn.modrinth.com/data/"+n.ID+"/") || len(f.Hashes.SHA512) != 128 || f.Size <= 0 {
-			return content.ErrInvalid
-		}
-		seen[key] = true
-		total += f.Size
-		if total > 8<<30 {
-			return errors.New("Превышен лимит 8 ГиБ файлов модов.")
-		}
-		file := transfer{stage + "/mods/" + f.Filename, f.URL, f.Hashes.SHA512, f.Size}
-		if err := file.validate(); err != nil {
-			return err
-		}
-		files = append(files, file)
-	}
-	if len(files) != p.Report.Files {
-		return content.ErrInvalid
+	files, err := collectionFiles(stage, p.Report)
+	if err != nil {
+		return err
 	}
 	record := Instance{Name: r.Name, MC: r.MC, Loader: r.Loader, Version: r.Version, Status: "installed"}
 	return publishClient(ctx, root, r, stage, files, record, report, func() error {
@@ -96,4 +74,35 @@ func InstallCollection(ctx context.Context, r Request, p CollectionPlan, report 
 		}
 		return writeBytes(root, stage+"/collection.json", data)
 	})
+}
+
+func collectionFiles(stage string, r collection.Report) ([]transfer, error) {
+	files := []transfer{}
+	seen := map[string]bool{}
+	var total int64
+	for _, n := range r.Nodes {
+		if n.Selected.ID == "" {
+			continue
+		}
+		f := n.File
+		key := strings.ToLower(f.Filename)
+		if !validName(f.Filename) || seen[key] || !strings.HasSuffix(key, ".jar") || !providerURL(f.URL) || !strings.HasPrefix(f.URL, "https://cdn.modrinth.com/data/"+n.ID+"/") || len(f.Hashes.SHA512) != 128 || f.Size <= 0 {
+			return nil, content.ErrInvalid
+		}
+		seen[key] = true
+		total += f.Size
+		if total > 8<<30 {
+			return nil, errors.New("Превышен лимит 8 ГиБ файлов модов.")
+		}
+		file := transfer{stage + "/mods/" + f.Filename, f.URL, f.Hashes.SHA512, f.Size}
+		if err := file.validate(); err != nil {
+			return nil, err
+		}
+		files = append(files, file)
+	}
+	if len(files) != r.Files {
+		return nil, content.ErrInvalid
+	}
+
+	return files, nil
 }
