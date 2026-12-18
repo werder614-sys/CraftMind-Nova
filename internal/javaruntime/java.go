@@ -28,7 +28,7 @@ func (r Requirement) Validate() error {
 		"java-runtime-delta": 21, "java-runtime-epsilon": 25,
 	}[r.Component]
 	if major == 0 || major != r.MajorVersion {
-		return errors.New("unsupported or missing Minecraft Java requirement")
+		return fmt.Errorf("unsupported or missing Java runtime metadata (required major %d)", r.MajorVersion)
 	}
 	return nil
 }
