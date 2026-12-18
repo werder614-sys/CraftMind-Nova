@@ -22,7 +22,13 @@ func searchURL(q Query) string {
 	b, _ := json.Marshal(facets)
 	return origin + "search?" + url.Values{"query": {q.Text}, "facets": {string(b)}, "limit": {strconv.Itoa(Limit)}, "index": {q.Sort}, "offset": {strconv.Itoa(q.Offset)}}.Encode()
 }
+
+var searches Memo[Page]
+
 func (Modrinth) Search(ctx context.Context, q Query) (Page, error) {
+	return searches.Get(ctx, searchURL(q), 128, func() (Page, error) { return search(ctx, q) })
+}
+func search(ctx context.Context, q Query) (Page, error) {
 	if !q.Valid() {
 		return Page{}, ErrInvalid
 	}

@@ -70,6 +70,7 @@ type Version struct {
 	Files        []File
 }
 type Project struct {
+	SourceURL                                string `json:"source_url"`
 	ID, Title, Slug, Description, Body, Team string
 	Downloads                                int64
 	Games                                    []string `json:"game_versions"`
