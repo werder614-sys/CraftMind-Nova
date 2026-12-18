@@ -15,15 +15,20 @@ function options(select, values, preferred) {
   if (values.includes(preferred)) select.value = preferred;
 }
 
-export function setupBuilder(api, store, actions) {
+export function setupBuilder(api, store, actions, wishes) {
   const dialog = $("builder"), mc = $("buildMC"), loader = $("buildLoader");
   const version = $("buildVersion"), results = $("verdicts");
-  let root, name, busy = false;
+  let root, name, chosen, busy = false;
+  const describe = t => "Minecraft "+t.MC+" · "+loaders[t.Loader]+" "+t.Version;
+  api.onAnalysis(text => {
+    if ($("scanDialog").open) $("scanProgress").textContent=text;
+    else if (dialog.open && busy) status(text);
+  });
   const status = (text,error = false) => feedback("buildStatus",text,error);
   const target = () => ({MC:mc.value,Loader:loader.value,Version:version.value});
   function pending(value, cancelable = false) {
     busy = value;
-    for (const control of [mc,loader,version,dialog.querySelector(".close")]) control.disabled = value;
+    for (const control of [mc,loader,version,$("automatic"),$("manual"),dialog.querySelector(".close")]) control.disabled = value;
     $("resolve").disabled = value || !version.value;
     $("abortAnalysis").hidden = !value || !cancelable;
     results.inert = value;
@@ -46,52 +51,106 @@ export function setupBuilder(api, store, actions) {
   mc.onchange = loader.onchange = () => versions();
   version.onchange = () => { results.replaceChildren(); status("Выполните анализ для выбранной цели."); };
 
-  $("analyze").onclick = async () => {
-    const mods = store.state.wishes.filter(i => i.Kind === "mod");
-    if (!mods.length || mods.some(i => !i.Role)) {
-      feedback("searchMessage",mods.length ? "Распределите оставшиеся моды по категориям." : "Добавьте моды в желаемое.",true);
+  function mode(manual) {
+    $("manualTools").hidden=!manual;
+    $("manual").setAttribute("aria-pressed",String(manual));
+    $("automatic").setAttribute("aria-pressed",String(!manual));
+  }
+  $("analyze").onclick = () => {
+    const s = store.state;
+    if (!s.editing && !s.wishes.some(i=>i.Kind==="mod")) {
+      feedback("searchMessage","Добавьте моды в желаемое.",true);
       return;
     }
-    root = store.state.libraryRoot;
-    name = store.state.active;
-    const instance = store.state.instances.find(i => i.Name === name);
-    $("builderTitle").textContent = "Анализ и сборка · " + name;
+    root=s.libraryRoot;
+    name=s.active;
+    $("builderTitle").textContent = "Анализ и сборка · "+(s.instances.find(i=>i.Name===name)?.DisplayName || name);
+    dialog.showModal();
+    const current=s.editing?.Current;
+    mode(false);
+    if (current && current.Loader!=="vanilla") analyze(current);
+    else analyze({});
+  };
+  $("automatic").onclick = () => {mode(false); analyze({});};
+  $("manual").onclick = async () => {
+    mode(true);
     results.replaceChildren();
     pending(true);
     status("Читаем параметры проекта…");
-    dialog.showModal();
+    const instance=store.state.instances.find(i=>i.Name===name);
     try {
-      const previous = await api.target(root,name);
+      const previous = store.state.editing?.Current || await api.target(root,name);
       const game = previous.MC || instance?.MC || "1.21.1";
       options(mc,[...new Set([game,...Array.from($("mc").options,o=>o.value)])],game);
       loader.replaceChildren(...Object.entries(loaders).filter(([id])=>id!=="vanilla").map(([id,title])=>new Option(title,id)));
-      loader.value = previous.Loader || (instance?.Loader && instance.Loader!=="vanilla" ? instance.Loader : "fabric");
+      loader.value = previous.Loader && previous.Loader!=="vanilla" ? previous.Loader : "fabric";
       await versions(previous.Version || instance?.Version);
     } catch (e) { pending(false); $("resolve").disabled = true; status(message(e),true); }
   };
+  $("resolve").onclick = () => analyze(target());
 
-  async function analyze() {
+  function choices(out) {
+    results.replaceChildren();
+    const list=out.Choices || [];
+    const why=out.NoCommonCore ? "Для всех кор-модов общей конфигурации не найдено. " : "";
+    status(why+"Проверено по метаданным. Запуск не гарантирован.",!list.length||out.NoCommonCore);
+    for(const text of out.Notices || []) results.append(el("p","warning",text));
+    for (const [j,a] of list.entries()) {
+      const r=a.Result;
+      const row=el("section","verdict");
+      const recommended=j===0 && a.Count>0;
+      row.classList.toggle("recommended",recommended);
+      row.append(el("strong","",(recommended ? "Рекомендуемая · " : "")+describe(r.Target)),
+        el("p","","Поддерживается "+a.Count+" из "+a.All+" · Блокировок: "+r.Blocks+" · Предупреждений: "+r.Warnings),
+        el("p","",Object.entries(roles).map(([k,v])=>v+" "+(a.Supported?.[k]||0)+"/"+(a.Total?.[k]||0)).join(" · ")));
+      const auto=r.Nodes.filter(n=>n.Auto).map(n=>n.Title);
+      if(auto.length)row.append(el("p","","Обязательные зависимости · "+auto.join(", ")));
+      const names=new Map(r.Nodes.map(n=>[n.ID,n.Title]));
+      for(const n of r.Nodes){
+        const issues=(n.Issues || []).filter(i=>i.Level==="block").map(i=>i.Reason+(i.Related?" · "+(names.get(i.Related)||i.Related):""));
+        if(n.Excluded||n.Unused||issues.length){
+          const line=el("p",issues.length?"block":"");
+          const link=el("strong","",n.Title);
+          link.dataset.project=n.ID;
+          line.append(link," · "+(n.Excluded?"Исключён":n.Unused?"Не требуется":issues.join(" ")));
+          row.append(line);
+        }
+      }
+      const use=el("button","quiet","Выбрать и изучить");
+      use.onclick=()=>{
+        results.replaceChildren();
+        const back=el("button","text-button","← Все конфигурации");
+        back.onclick=()=>choices(out);
+        results.append(back);
+        render(a);
+        dialog.scrollTop=0;
+      };
+      row.append(use);
+      results.append(row);
+    }
+    dialog.scrollTop=0;
+  }
+  async function analyze(t) {
     pending(true,true);
     results.replaceChildren();
     status("Проверяем версии и связи модов в Modrinth…");
+    const {editing,wishes}=store.state;
     try {
-      const analysis = await api.analyze(root,name,target());
-      render(analysis);
-    } catch (e) { status(message(e),true); }
-    finally { pending(false); }
+      const out=await api.analyze(root,name,t,editing?.ID || "",editing?wishes:[]);
+      if (t.MC && out.Choices?.length) render(out.Choices[0]);
+      else choices(out);
+    } catch(e) {status(message(e),true);}
+    finally {pending(false);}
   }
-  $("resolve").onclick = analyze;
-
   async function decide(item, patch) {
     if (busy) return;
     pending(true);
     status("Сохраняем решение…");
     try {
-      const updated = {...item,Choice:{...item.Choice,...patch}};
-      const wishes = await api.editWish(root,name,updated);
-      store.update({wishes});
-      await analyze();
-    } catch (e) { pending(false); status(message(e),true); }
+      await wishes({...item,Choice:{...item.Choice,...patch}},false,true);
+      if (store.state.wishError) {status(store.state.wishError,true);return;}
+      await analyze(chosen);
+    } finally {pending(false);}
   }
 
   function alternatives(analysis, row, item) {
@@ -149,6 +208,32 @@ export function setupBuilder(api, store, actions) {
         if (issue.Level==="warning") panel.append(el("p","warning",issue.Reason+" "+issue.Suggest));
       }
     }
+    if (analysis.Changes) {
+      const c=analysis.Changes;
+      for (const [key,label] of Object.entries({Add:"Добавить",Remove:"Убрать",Update:"Обновить",Required:"Новые зависимости",Unused:"Убрать лишние зависимости",Preserve:"Сохранить без проверки",Conflicts:"Конфликты"}))
+        panel.append(el("p",key==="Conflicts"&&c[key]?.length?"block":"",label+" · "+(c[key]?.join(", ")||"—")));
+      const apply=el("button","primary","Подтвердить пересборку");
+      apply.id="confirmBuild";
+      function consent(needed,text) {
+        const box=el("input");
+        box.type="checkbox";
+        if (needed) {
+          const label=el("label");
+          label.append(box,text);
+          panel.append(label);
+        }
+        return box;
+      }
+      const target=consent(c.TargetChanged,"Разрешаю смену конфигурации с "+describe(c.Before)+" на "+describe(t));
+      const external=consent(c.External?.length,"Разрешаю заменить или убрать файлы вне манифеста: "+c.External?.join(", "));
+      const validate=()=>{apply.disabled=Boolean(c.Conflicts?.length || c.TargetChanged&&!target.checked || c.External?.length&&!external.checked);};
+      external.onchange=target.onchange=validate;
+      validate();
+      apply.onclick=()=>actions.installCollection(analysis.ID,name,target.checked,external.checked);
+      panel.append(el("p","","Копия изменяемых файлов останется в backups/"+name+". Перед пересборкой закройте игру."),apply);
+      results.append(panel);
+      return;
+    }
     const destination = el("input");
     destination.id = "destination";
     destination.maxLength = 80;
@@ -172,10 +257,17 @@ export function setupBuilder(api, store, actions) {
 
   function render(analysis) {
     const r = analysis.Result;
+    chosen=r.Target;
+    results.append(el("h3","",describe(chosen)));
+    if (analysis.Changes && r.Blocks) {
+      const alt=el("button","quiet","Подобрать другие конфигурации");
+      alt.onclick=()=>$("automatic").click();
+      results.append(alt);
+    }
     status("В плане: " + r.Files + " · Блокирующих проблем: " + r.Blocks + " · Предупреждений: " + r.Warnings +
       ". Совместимость по метаданным не гарантирует запуск.",r.Blocks>0);
     const titles = new Map(r.Nodes.map(n=>[n.ID,n.Title]));
-    if (!r.Blocks && r.Files) {
+    if (!r.Blocks && (r.Files || analysis.Changes)) {
       const review = el("button","quiet","Посмотреть план установки");
       review.id = "review";
       review.onclick = () => {
@@ -193,6 +285,7 @@ export function setupBuilder(api, store, actions) {
       const label = item && n.ID!==item.ID ? item.Title+" → "+n.Title : n.Title;
       head.append(cover(n.Icon,n.Title),el("strong","",label),el("small","",
         [n.Auto ? "Зависимость" : roles[n.Role],n.Selected.ID && n.Selected.Number,n.Excluded && "Исключён"].filter(Boolean).join(" · ")));
+      head.dataset.project=n.ID;
       row.append(head);
       const required = (n.Edges || []).filter(e=>e.dependency_type==="required");
       if (required.length) row.append(el("p","","Требует · " + required.map(e=>title(e.project_id)+(e.version_id?" @ "+e.version_id:"")).join(", ")));

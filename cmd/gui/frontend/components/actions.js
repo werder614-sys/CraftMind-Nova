@@ -12,7 +12,7 @@ export function setupActions(api, store, refresh) {
       $("createDialog").close();
       $("packDialog").close();
       $("builder").close();
-      store.update({page: "library"});
+      store.update({page: "library",editing:null});
       $("app").scrollTop = 0;
     } catch (error) {
       feedback(errorField, message(error), true);
@@ -71,5 +71,5 @@ export function setupActions(api, store, refresh) {
     };
     return start(() => check ? api.check(request) : api.play(request), "playError");
   }
-  return {runGame, installCollection: (id,name) => start(() => api.installCollection(id,name,values().JavaPath), "buildStatus"), installPack: request => start(() => api.installPack(request), "packMessage")};
+  return {runGame, installCollection: (id,name,target=false,external=false) => start(() => api.installCollection(id,name,values().JavaPath,target,external), "buildStatus"), installPack: request => start(() => api.installPack(request), "packMessage")};
 }

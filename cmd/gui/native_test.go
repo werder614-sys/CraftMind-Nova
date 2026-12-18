@@ -66,7 +66,9 @@ func (f *fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	case "/v2/project/Example":
 		body = `{"id":"Example","title":"Sample mod","project_type":"mod","client_side":"required"}`
 	case "/v2/project/Example/version":
-		body = "[]"
+		body = `[{"project_id":"Example","id":"release","version_number":"v1","version_type":"release","loaders":["fabric"],"game_versions":["1.21.1"],"files":[{"url":"https://cdn.modrinth.com/data/Example/x.jar","filename":"x.jar","size":3,"hashes":{"sha512":"` + strings.Repeat("a", 128) + `"}}]}]`
+	case "/data/Example/x.jar":
+		body = "jar"
 	case "/mc/game/version_manifest_v2.json":
 		body = fmt.Sprintf(`{"versions":[{"id":"1.21.1","type":"release","url":"https://piston-meta.mojang.com/profile","sha1":"%x"}]}`, sha1.Sum([]byte(profile)))
 	case "/v2/versions/loader/1.21.1":

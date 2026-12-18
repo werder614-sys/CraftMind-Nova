@@ -46,6 +46,7 @@
           <button id="wishTab" class="quiet"><svg><use href="#heart"/></svg><span id="wishLabel">Желаемое</span> <b id="wishCount">0</b></button>
         </div>
       </div>
+      <p id="working" class="feedback" hidden></p>
       <div id="filters">
         <div id="kinds" class="segmented">
           <button data-kind="mod" aria-pressed="true">Моды</button><button data-kind="modpack">Модпаки</button>
@@ -217,15 +218,29 @@
     <p id="packMessage" class="feedback" role="status"></p>
     <button id="installPack" class="primary" disabled>Установить модпак</button>
   </dialog>
+  <div id="tileMenu" role="menu" hidden>
+    <button id="directPlay">Играть</button>
+    <button id="renameTile">Переименовать</button>
+    <button id="rebuildTile">Пересобрать через Wishlist</button>
+    <button id="openTile">Открыть папку сборки</button>
+  </div>
+  <dialog id="renameDialog">
+    <div class="section-title"><h2>Переименовать</h2><button class="close">×</button></div>
+    <form id="renameForm"><input required maxlength="80" id="newTitle" aria-label="Название"><p class="feedback" id="renameError"></p><button class="solid">Сохранить</button></form>
+  </dialog>
+  <dialog id="scanDialog"><h2>Состав сборки</h2><p id="scanProgress">Проверяем файлы…</p><button class="quiet" id="stopScan">Отменить</button></dialog>
   <dialog id="builder">
     <div class="section-title"><h2 id="builderTitle"></h2><button class="close" aria-label="Закрыть">×</button></div>
-    <div class="build-tools">
+    <div class="segmented" id="modes">
+      <button id="automatic">Автоматический подбор</button><button id="manual">Ручная конфигурация</button>
+    </div>
+    <div class="build-tools" id="manualTools">
       <label>Minecraft<select id="buildMC"></select></label>
       <label>Загрузчик<select id="buildLoader"></select></label>
       <label>Версия загрузчика<select id="buildVersion"></select></label>
       <button id="resolve" class="solid">Анализировать</button>
-      <button id="abortAnalysis" class="danger" hidden>Отменить</button>
     </div>
+    <button id="abortAnalysis" class="danger" hidden>Отменить</button>
     <p id="buildStatus" class="feedback" role="status"></p>
     <div id="verdicts"></div>
   </dialog>

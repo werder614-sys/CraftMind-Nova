@@ -223,3 +223,12 @@ pre { margin-top: 12px; line-height: 1.6; font-size: 12px; color: #cadbe9; white
 #plan label { display: block; margin-top: 16px; }
 .wish { user-select: none; -webkit-user-select: none; touch-action: none; }
 .wish.moving { opacity: .58; cursor: grabbing; }
+
+#tileMenu { position:fixed; z-index:12; background:var(--panel); border:1px solid var(--line); padding:6px; border-radius:12px; box-shadow:0 12px 30px #0006; }
+#tileMenu button { display:block; width:100%; text-align:left; background:transparent; }
+#tileMenu button:enabled:hover { background:var(--field); color:var(--accent); }
+#modes { margin:12px 0; }
+.recommended { border-left:3px solid var(--accent); padding-left:14px; }
+.recommended > strong { color:var(--accent); }
+#working { color:#ffd298; }
+#verdicts h3 { margin:12px 0; }
