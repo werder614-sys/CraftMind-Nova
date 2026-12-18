@@ -24,3 +24,7 @@ func (a *App) ChangeWishlist(dir, name string, item content.Item, remove bool) (
 func (a *App) EditWish(dir, name string, item content.Item) ([]content.Item, error) {
 	return install.EditWish(dir, name, item)
 }
+
+func (a *App) Details(id, pin string) (content.Details, error) { return a.service.Details(id, pin) }
+func (a *App) Editions(id string) ([]content.Edition, error)   { return a.service.Editions(id) }
+func (a *App) Notes(id, v string) ([]content.Part, error)      { return a.service.Notes(id, v) }

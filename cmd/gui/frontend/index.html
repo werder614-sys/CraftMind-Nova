@@ -229,6 +229,11 @@
     <form id="renameForm"><input required maxlength="80" id="newTitle" aria-label="Название"><p class="feedback" id="renameError"></p><button class="solid">Сохранить</button></form>
   </dialog>
   <dialog id="scanDialog"><h2>Состав сборки</h2><p id="scanProgress">Проверяем файлы…</p><button class="quiet" id="stopScan">Отменить</button></dialog>
+  <dialog id="lightbox"><button class="close" aria-label="Закрыть">×</button><img id="largeImage" referrerpolicy="no-referrer" alt=""></dialog>
+  <dialog id="projectDialog">
+    <div class="section-title"><button class="text-button" id="backProject">← Назад</button><button class="close" aria-label="Закрыть">×</button></div>
+    <div id="projectBody"></div>
+  </dialog>
   <dialog id="builder">
     <div class="section-title"><h2 id="builderTitle"></h2><button class="close" aria-label="Закрыть">×</button></div>
     <div class="segmented" id="modes">

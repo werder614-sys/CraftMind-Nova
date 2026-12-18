@@ -1,3 +1,4 @@
+import {setupDetails,projectLink} from "./details.js";
 import {setupBuilder} from "./builder.js";
 import {baskets} from "./baskets.js";
 import {$, el, feedback, cover, numbers, values, controls} from "../view.js";
@@ -17,6 +18,7 @@ export const includesItem = (items, item) => items.some(i => i.Source === item.S
 export function setupBrowse(api, store, actions) {
   let searched = false;
   setupBuilder(api, store, actions, wishes);
+  setupDetails(api,store,wishes);
   function categories() {
     const kind = store.state.kind;
     $("query").placeholder = "Поиск " + types[kind][0];
@@ -122,7 +124,12 @@ export function setupBrowse(api, store, actions) {
       const title = el("strong","",item.Title);
       title.title = item.Title;
       info.append(title,el("small","",item.Author || "—"));
-      top.append(cover(item.Icon,item.Title),info);
+      const icon=cover(item.Icon,item.Title);
+      if (item.Kind==="mod" && item.Source==="modrinth") {
+        projectLink(icon,item.ID);
+        projectLink(title,item.ID);
+      }
+      top.append(icon,info);
       const meta = el("div","meta");
       meta.append(el("span","",providers[item.Source]),el("span","",numbers.format(item.Downloads)+" загрузок"));
       const tools = el("div","result-actions");

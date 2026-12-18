@@ -64,9 +64,11 @@ func (f *fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	case "/v2/search":
 		body = `{"hits":[{"project_id":"Example","title":"Sample mod"}],"total_hits":1}`
 	case "/v2/project/Example":
-		body = `{"id":"Example","title":"Sample mod","project_type":"mod","client_side":"required"}`
+		body = `{"id":"Example","title":"Sample mod","project_type":"mod","client_side":"required","body":"| X | Y |\n|---|---|\n| a | b |","gallery":[{"url":"https://cdn.modrinth.com/fixture.png","title":"Gallery"}]}`
+	case "/v2/project/Example/members":
+		body = `[{"role":"Owner","user":{"username":"Author"}}]`
 	case "/v2/project/Example/version":
-		body = `[{"project_id":"Example","id":"release","version_number":"v1","version_type":"release","loaders":["fabric"],"game_versions":["1.21.1"],"files":[{"url":"https://cdn.modrinth.com/data/Example/x.jar","filename":"x.jar","size":3,"hashes":{"sha512":"` + strings.Repeat("a", 128) + `"}}]}]`
+		body = `[{"project_id":"Example","id":"release","version_number":"v1","changelog":"## Patched","dependencies":[{"project_id":"Example","dependency_type":"optional"}],"version_type":"release","loaders":["fabric"],"game_versions":["1.21.1"],"files":[{"url":"https://cdn.modrinth.com/data/Example/x.jar","filename":"x.jar","size":3,"hashes":{"sha512":"` + strings.Repeat("a", 128) + `"}}]}]`
 	case "/data/Example/x.jar":
 		body = "jar"
 	case "/mc/game/version_manifest_v2.json":

@@ -1,3 +1,4 @@
+import {projectLink} from "./details.js";
 import {$,el,feedback,cover,loaders} from "../view.js";
 import {message} from "../bridge.js";
 import {roles} from "./baskets.js";
@@ -111,7 +112,7 @@ export function setupBuilder(api, store, actions, wishes) {
         if(n.Excluded||n.Unused||issues.length){
           const line=el("p",issues.length?"block":"");
           const link=el("strong","",n.Title);
-          link.dataset.project=n.ID;
+          projectLink(link,n.ID);
           line.append(link," · "+(n.Excluded?"Исключён":n.Unused?"Не требуется":issues.join(" ")));
           row.append(line);
         }
@@ -180,7 +181,7 @@ export function setupBuilder(api, store, actions, wishes) {
           confirm.hidden = true;
           choose.onclick = () => { confirm.hidden = !confirm.hidden; };
           confirm.onclick = () => decide(item,{Replacement:o.ID,Pin:"",Defer:false});
-          entry.append(cover(o.Icon,o.Title),el("strong","",o.Title+" · "+o.Version),
+          entry.append(projectLink(cover(o.Icon,o.Title),o.ID),projectLink(el("strong","",o.Title+" · "+o.Version),o.ID),
             el("small","",o.Basis+" · Блокировок в сборке: "+o.Blocks+" · Предупреждений: "+o.Warnings),choose,confirm);
           list.append(entry);
         }
@@ -285,7 +286,8 @@ export function setupBuilder(api, store, actions, wishes) {
       const label = item && n.ID!==item.ID ? item.Title+" → "+n.Title : n.Title;
       head.append(cover(n.Icon,n.Title),el("strong","",label),el("small","",
         [n.Auto ? "Зависимость" : roles[n.Role],n.Selected.ID && n.Selected.Number,n.Excluded && "Исключён"].filter(Boolean).join(" · ")));
-      head.dataset.project=n.ID;
+      projectLink(head.firstElementChild,n.ID);
+      projectLink(head.querySelector("strong"),n.ID);
       row.append(head);
       const required = (n.Edges || []).filter(e=>e.dependency_type==="required");
       if (required.length) row.append(el("p","","Требует · " + required.map(e=>title(e.project_id)+(e.version_id?" @ "+e.version_id:"")).join(", ")));
