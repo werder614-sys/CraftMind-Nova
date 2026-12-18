@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 
 	"craftmind.local/nova/internal/content"
 )
@@ -26,12 +27,15 @@ type Candidate struct {
 	Blocks, Warnings                int
 }
 type cacheEntry struct {
+	mu sync.Mutex
 	Catalog
 	entries map[string]lookup
 	files   map[string]error
 }
 
 func (c *cacheEntry) Available(ctx context.Context, f content.File) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if err, ok := c.files[f.URL]; ok {
 		return err
 	}
@@ -56,7 +60,7 @@ func Candidates(ctx context.Context, cat SearchCatalog, t Target, items []conten
 	if index < 0 {
 		return nil, content.ErrInvalid
 	}
-	cached := &cacheEntry{cat, map[string]lookup{}, map[string]error{}}
+	cached := &cacheEntry{sync.Mutex{}, cat, map[string]lookup{}, map[string]error{}}
 	q := content.Query{Text: strings.TrimSpace(text), Kind: "mod", MC: t.MC, Loader: t.Loader, Sort: "relevance", Source: "modrinth"}
 	basis := "по вашему запросу"
 	if q.Text == "" {

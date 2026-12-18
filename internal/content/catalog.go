@@ -111,6 +111,12 @@ func read(ctx context.Context, address, key string, target any) error {
 		req.Header.Set("x-api-key", key)
 	}
 	c := http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	modrinth := req.URL.Host == "api.modrinth.com"
+	if modrinth {
+		if e = waitAPI(ctx); e != nil {
+			return e
+		}
+	}
 	res, e := c.Do(req)
 	if e != nil {
 		if ctx.Err() != nil {
@@ -119,6 +125,9 @@ func read(ctx context.Context, address, key string, target any) error {
 		return errors.New("Каталог недоступен. Проверьте подключение.")
 	}
 	defer res.Body.Close()
+	if modrinth {
+		observeAPI(res)
+	}
 	if res.StatusCode == http.StatusNotFound {
 		return ErrMissing
 	}

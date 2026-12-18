@@ -3,6 +3,7 @@ package install
 import (
 	"archive/zip"
 	"context"
+	"craftmind.local/nova/internal/content"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/xml"
@@ -43,6 +44,8 @@ func releaseOrder(a, b string) int {
 	})
 }
 
+var mavenIndex content.Memo[[]string]
+
 func installerVersions(ctx context.Context, mc, kind string) ([]string, error) {
 	prefix := mc + "-"
 	if kind == "neoforge" {
@@ -51,19 +54,25 @@ func installerVersions(ctx context.Context, mc, kind string) ([]string, error) {
 			return nil, errors.New("unsupported NeoForge game version")
 		}
 	}
-	resp, err := get(ctx, loaders[kind].Base+"/maven-metadata.xml")
+	all, err := mavenIndex.Get(ctx, kind, 2, func() ([]string, error) {
+		resp, err := get(ctx, loaders[kind].Base+"/maven-metadata.xml")
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		var list struct {
+			Versions []string `xml:"versioning>versions>version"`
+		}
+		if err := xml.NewDecoder(io.LimitReader(resp.Body, maxMetadata)).Decode(&list); err != nil {
+			return nil, err
+		}
+		return list.Versions, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
-	var list struct {
-		Versions []string `xml:"versioning>versions>version"`
-	}
-	if err := xml.NewDecoder(io.LimitReader(resp.Body, maxMetadata)).Decode(&list); err != nil {
-		return nil, err
-	}
 	var versions []string
-	for _, v := range list.Versions {
+	for _, v := range all {
 		if !strings.HasPrefix(v, prefix) {
 			continue
 		}
