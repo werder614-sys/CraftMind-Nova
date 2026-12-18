@@ -22,6 +22,10 @@ The desktop now supports empty projects, library cards, Modrinth discovery and s
 
 [Manual classification and analysis](docs/BUILDER.md) work for one selected Minecraft and loader target. Users can inspect dependency and conflict verdicts, preview substitutions and install a confirmed plan in a separate instance.
 
+## In review · Automatic selection and library editing
+
+The [development build](docs/AUTOMATIC.md) compares Minecraft and loader pairs, prioritizes cores, shows declared conflicts and lets players approve incremental rebuilds. In-app project pages expose the requirements of each published version.
+
 ## Next verification milestones
 
 ### Windows acceptance test
@@ -44,9 +48,9 @@ Follow the [manual acceptance steps](docs/AUTHENTICATION.md#manual-acceptance) w
 ### Build a pack from the player's mod list
 
 1. Allow fine-grained priorities beyond the five current roles.
-2. Compare multiple Minecraft versions and loaders with the existing dependency analysis.
-3. Rank combinations by how well they cover required mods first, then optional ones. If no combination satisfies every requirement, explain which choices conflict.
-4. Show why each excluded mod was left out and let the player adjust priorities. Distinguish a metadata match from a pack tested in the game.
+2. Expand the bounded search with additional configuration pages and wider version backtracking.
+3. Exercise large real collections across more loaders, including simultaneous pins and partial metadata.
+4. Add a recovery interface for interrupted rebuilds. Verify world loading on disposable copies.
 
 ### Later work
 

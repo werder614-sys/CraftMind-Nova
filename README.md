@@ -2,7 +2,9 @@
 
 **English** · [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md) · [Privacy](PRIVACY.md)
 
-An independent launcher for **Minecraft: Java Edition**. Create separate instances, prepare Java and choose a Microsoft account or Minecraft's built-in demo. The longer-term goal is to [choose mods first](ROADMAP.md#build-a-pack-from-the-players-mod-list) and find a compatible game version and loader from that list.
+An independent launcher for **Minecraft: Java Edition**. Create separate instances, prepare Java and choose a Microsoft account or Minecraft's built-in demo. In **0.7.0-dev**, [choose mods first](ROADMAP.md#build-a-pack-from-the-players-mod-list) and compare suggested game versions and loaders.
+
+**Preview build** · For automatic analysis, project pages and in-place rebuilds, use the Windows x64 artifact of the feature branch's [verification workflow](https://github.com/werder614-sys/CraftMind-Nova/actions). The stable downloads below contain v0.6.0.
 
 **[Download for Windows x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.6.0/CraftMind-Nova.exe)** · [Linux x64](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.6.0/CraftMind-Nova-linux-x64) · [Latest release](https://github.com/werder614-sys/CraftMind-Nova/releases/latest) · [SHA-256](https://github.com/werder614-sys/CraftMind-Nova/releases/download/v0.6.0/SHA256SUMS.txt) · [Desktop architecture](docs/DESKTOP.md)
 
@@ -38,11 +40,15 @@ In the account bar, **Minecraft: Java Edition** appears green for verified acces
 
 1. Create an empty project and add **AppleSkin**, **Sodium** and **Cloth Config API** to its wishlist in Discover.
 2. Open **Желаемое**. Drag AppleSkin to Core, Sodium to Optional and Cloth Config API to Library. You can also use each card's selector. The launcher saves roles immediately without downloading mods.
-3. Choose **Анализ & сборка**, select Minecraft **1.21.1**, Fabric **0.16.10** and click **Анализировать**. In the verified configuration, Nova added Fabric API as a requirement and marked Cloth Config API unused.
+3. Choose **Анализ & сборка**. Compare coverage by role, missing mods, blockers and required dependencies. Unassigned mods are included. Pick **Выбрать и изучить** on any result. To check a specific game and loader version, choose **Ручная конфигурация** and click **Анализировать**.
 4. Resolve blockers by pinning a version, changing the target, excluding an item or confirming a replacement. Specify the parent core mods of add-ons and integrations where necessary. A deferred issue prevents installation. Run analysis again after a target change.
 5. Click **Посмотреть план установки**, review versions and warnings, choose an unused name and click **Подтвердить установку**. Select the new installation in Library and choose **Играть**. Keep the original project for further edits.
 
-The [Linux integration check](docs/BUILDER.md) reached **Minecraft 1.21.1 Demo (Modded)**. Declared metadata and reachable files cannot guarantee runtime compatibility. Evaluate suggested alternatives manually.
+Click a mod title or image in the catalog, wishlist or verdicts to open its description, gallery, versions and dependencies. Change the selected release to review its changelog or specific requirements. **Назад** restores the previous view.
+
+Right-click a library card to play, rename, open its folder or choose **Пересобрать через Wishlist**. Close Minecraft first. The temporary editor starts from installed JARs and keeps the current game and loader by default. Review the diff before applying. Changing the target and replacing external files require additional consent. Backups and recovery instructions are described in [Automatic selection and rebuilds](docs/AUTOMATIC.md).
+
+The [v0.6.0 Linux integration check](docs/BUILDER.md) reached **Minecraft 1.21.1 Demo (Modded)**. Declared metadata and reachable files cannot guarantee runtime compatibility. Evaluate suggested alternatives manually.
 
 ## Microsoft accounts
 
@@ -78,7 +84,7 @@ Wails v2.17.3 hosts the embedded HTML, CSS and JavaScript. The frontend calls ty
 | [cmd/gui](cmd/gui) | Native window, Wails lifecycle, bindings and the confirmation dialog for stopping a game |
 | [cmd/gui/frontend](cmd/gui/frontend) | Shared UI state, native adapter, catalog, library, Java settings, actions, progress and console |
 | [internal/launcher](internal/launcher) | Operation coordination, background work, cancellation, progress snapshots, error messages and window shutdown |
-| [internal/collection](internal/collection) | Target-specific dependency graph, version constraints, conflicts, roles and substitution previews |
+| [internal/collection](internal/collection) | Automatic target ranking, dependency graph, version constraints, conflicts, roles and substitution previews |
 | [internal/content](internal/content) | Catalog adapters, filters, shared project metadata and Modrinth release selection |
 | [install](install) | Provider catalogs, instance records, inherited profiles, loader installers, bounded downloads, hash checks, atomic writes and cache repair |
 | [internal/javaruntime](internal/javaruntime) | Probe local Java and manual paths, validate the required major version and architecture. The installer provisions matching Mojang runtimes on Windows and Linux x64 |
@@ -133,7 +139,7 @@ The optional CLI accepts `search sodium`, `versions sodium`, `catalog`, `demo RO
 - Live owner sign-in, a paid or subscription account, licensed server access and a complete Windows game session remain unverified. Family settings, server rules and game compatibility can still limit multiplayer.
 - Signed-in preparation requires a current entitlement and Java profile. A cached name or a local demo nickname grants no online privileges. Nova does not renew a running game's session. Restart the game to use a renewed session.
 - Legacy profiles, unfamiliar JVM options and unsupported installer formats can be rejected. The loader catalog is broader than the test matrix. Java download support targets x64 Windows and Linux.
-- CurseForge stays disabled without a key. Analysis targets one selected game and loader at a time. Automatic target ranking and pack export remain [planned](ROADMAP.md).
+- CurseForge stays disabled without a key. The automatic shortlist and version search are bounded. Missing metadata and undeclared conflicts can affect results. Pack export remains [planned](ROADMAP.md).
 
 ## History and independence
 

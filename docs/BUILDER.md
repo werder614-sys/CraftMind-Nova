@@ -1,5 +1,7 @@
 # Collection builder · v0.6.0
 
+This page records the v0.6.0 workflow. See [automatic analysis](AUTOMATIC.md) for subsequent changes.
+
 [Setup](../README.md#build-a-collection) · [Data handling](../PRIVACY.md) · [Desktop](DESKTOP.md)
 
 ## Decisions and installation

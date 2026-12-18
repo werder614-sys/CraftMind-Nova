@@ -2,6 +2,13 @@
 
 [English](README.md) · [Русский](README.ru.md) · [Roadmap](ROADMAP.md) · [Privacy](PRIVACY.md)
 
+## Unreleased · 0.7.0-dev
+
+- Start from a wishlist, including unassigned mods. Compare a ranked shortlist of game and loader versions with core coverage, dependencies and blockers. Manual analysis remains available.
+- Inspect project pages and release-specific dependencies inside Wails. Markdown renders from allowlisted elements.
+- Right-click any library card to play, rename, open the folder or edit the installed set. Review incremental file changes, additional consent and local backups before applying.
+- Cache successful metadata reads, coalesce concurrent requests and respect Modrinth rate limits. See [verification and recovery](docs/AUTOMATIC.md).
+
 ## [v0.6.0](https://github.com/werder614-sys/CraftMind-Nova/releases/tag/v0.6.0) · Collection builder · 2026-12-17
 
 - Assign wishlist mods to five local roles by dragging cards or using a selector. Keep roles and decisions per project.

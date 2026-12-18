@@ -4,7 +4,7 @@
 
 ## Which build this covers
 
-This notice covers the **v0.6.0 collection builder release**. The [v0.3.1 notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.1/PRIVACY.md) covers the first Wails release. The [v0.3.0 privacy notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.0/PRIVACY.md) covers the earlier browser build. The original v0.2.4 source is missing, so the data handling of that older Windows executable has not been independently verified.
+This notice covers the **0.7.0-dev preview**. The [v0.3.1 notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.1/PRIVACY.md) covers the first Wails release. The [v0.3.0 privacy notice](https://github.com/werder614-sys/CraftMind-Nova/blob/v0.3.0/PRIVACY.md) covers the earlier browser build. The original v0.2.4 source is missing, so the data handling of that older Windows executable has not been independently verified.
 
 ## What happens today
 
@@ -14,6 +14,8 @@ This notice covers the **v0.6.0 collection builder release**. The [v0.3.1 notice
 - The selected folder contains shared assets, game versions and libraries. Each `instances/<name>/` folder has its own `instance.json` with settings and installation status, plus directories for mods, configuration, saves, resource packs and logs.
 - Each project can store a local `wishlist.json` with source, project ID, type, title, author, icon URL, description and download count. Pack records include the source and release. A wishlist stays on this device. The WebView may request cover images from provider CDNs when displaying a saved card. Remove entries in Discover before sharing a folder. Downloaded archives can remain under `cache/modpacks/`.
 - Builder roles and decisions remain in the project wishlist. The last analysis target is stored in `builder.json`. Installed collections retain an explicit `collection.json` with source titles, choices, dependency metadata, public download URLs and file hashes. Review those files before sharing a project.
+- Rebuilding reads installed JARs. If a file is absent from the saved manifest or has changed, Nova sends its SHA-512 fingerprint to Modrinth for identification. A fingerprint may identify the mod and version. The launcher does not upload the file or its local path. Unrecognized files stay in place. The working list lives in memory until leaving the editor. Applying a rebuild retains local backups under `backups/` and verified files under `cache/collection/`.
+- Project pages request team names, release information and Modrinth CDN images. Following an external HTTPS link opens the system browser and contacts the destination. Successful catalog and availability checks can be reused in memory for ten minutes.
 - Analysis sends individual project and version requests, target filters and optional search terms to Modrinth. The CDN receives file availability checks before confirmation. Mod files download during installation. There is no external AI service.
 - The launch form sends either the selected Minecraft UUID or a demo nickname, plus the memory limit and optional Java path. The built-in demo receives a local identifier derived from the nickname. The demo grants no online account access.
 - Java discovery probes local Java executables. Automatic installation stores verified files under `runtimes/`. Forge and NeoForge run their client installers in temporary directories. Only use Java, mods and installers from sources you trust.
