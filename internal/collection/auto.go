@@ -34,18 +34,15 @@ type history struct {
 	Catalog
 	projects   map[string]lookup
 	owners     map[string]lookup
-	files      content.Memo[error]
+	files      content.Memo[bool]
 	selections map[selectionKey]Node
 	uncertain  bool
 }
 
-// A failed HEAD in one graph must not be retried for every target.
+// Coalesce successful probes without retaining transient failures.
 func (h *history) Available(ctx context.Context, f content.File) error {
-	e, err := h.files.Get(ctx, fmt.Sprintf("%s:%d:%s", f.URL, f.Size, f.Hashes.SHA512), 4096, func() (error, error) { return h.Catalog.Available(ctx, f), nil })
-	if err != nil {
-		return err
-	}
-	return e
+	_, err := h.files.Get(ctx, fmt.Sprintf("%s:%d:%s", f.URL, f.Size, f.Hashes.SHA512), 4096, func() (bool, error) { return true, h.Catalog.Available(ctx, f) })
+	return err
 }
 func (h *history) Project(ctx context.Context, id, mc string) (content.Project, error) {
 	a, ok := h.projects[id]

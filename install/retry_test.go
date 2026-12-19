@@ -15,7 +15,7 @@ import (
 const abcSHA = "a9993e364706816aba3e25717850c26c9cd0d89d"
 
 func TestResumeAfterInterruption(t *testing.T) {
-	for _, mode := range []string{"resume", "ignored", "wrong-range", "stale-prefix", "rejected"} {
+	for _, mode := range []string{"resume", "unknown-size", "ignored", "wrong-range", "stale-prefix", "rejected"} {
 		t.Run(mode, func(t *testing.T) {
 			var calls atomic.Int32
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -60,6 +60,9 @@ func TestResumeAfterInterruption(t *testing.T) {
 			}
 			defer root.Close()
 			f := transfer{"mods/test.jar", server.URL, abcSHA, 3}
+			if mode == "unknown-size" {
+				f.size = 0
+			}
 			if err = writeBytes(root, f.path, []byte("old")); err != nil {
 				t.Fatal(err)
 			}

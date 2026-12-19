@@ -68,6 +68,9 @@ func versions(ctx context.Context, mc, kind string) ([]string, error) {
 			other = append(other, v)
 		}
 	}
+	if entries == nil || len(entries) > 0 && len(seen) == 0 {
+		return nil, fmt.Errorf("incomplete %s loader metadata", kind)
+	}
 	if len(seen) == 0 {
 		return nil, fmt.Errorf("%w: no %s loader for Minecraft %s", content.ErrMissing, kind, mc)
 	}

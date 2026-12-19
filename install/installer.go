@@ -66,18 +66,18 @@ func installerVersions(ctx context.Context, mc, kind string) ([]string, error) {
 		}
 	}
 	all, err := mavenIndex.Get(ctx, kind, 2, func() ([]string, error) {
-		resp, err := get(ctx, loaders[kind].Base+"/maven-metadata.xml")
-		if err != nil {
-			return nil, err
-		}
-		defer resp.Body.Close()
-		var list struct {
-			Versions []string `xml:"versioning>versions>version"`
-		}
-		if err := xml.NewDecoder(io.LimitReader(resp.Body, maxMetadata)).Decode(&list); err != nil {
-			return nil, err
-		}
-		return list.Versions, nil
+		var versions []string
+		err := readMetadata(ctx, loaders[kind].Base+"/maven-metadata.xml", maxMetadata, func(data []byte) error {
+			var list struct {
+				Versions []string `xml:"versioning>versions>version"`
+			}
+			if xml.Unmarshal(data, &list) != nil || len(list.Versions) == 0 {
+				return retryable{errors.New("incomplete Maven catalog"), 0}
+			}
+			versions = list.Versions
+			return nil
+		})
+		return versions, err
 	})
 	if err != nil {
 		return nil, err
@@ -123,20 +123,19 @@ func installerFor(mc, kind, ver string) (*clientInstaller, error) {
 }
 
 func (in *clientInstaller) upstreamDigest(ctx context.Context) (string, error) {
-	resp, err := get(ctx, in.url+".sha1")
-	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 512))
-	fields := strings.Fields(string(b))
-	if err != nil || len(fields) == 0 || len(fields[0]) != 40 {
-		return "", errors.New("missing installer SHA-1")
-	}
-	if _, err := hex.DecodeString(fields[0]); err != nil {
-		return "", errors.New("invalid installer SHA-1")
-	}
-	return strings.ToLower(fields[0]), nil
+	var digest string
+	err := readMetadata(ctx, in.url+".sha1", 512, func(data []byte) error {
+		fields := strings.Fields(string(data))
+		if len(fields) == 0 || len(fields[0]) != 40 {
+			return retryable{errors.New("missing installer SHA-1"), 0}
+		}
+		if _, err := hex.DecodeString(fields[0]); err != nil {
+			return errors.New("invalid installer SHA-1")
+		}
+		digest = strings.ToLower(fields[0])
+		return nil
+	})
+	return digest, err
 }
 
 func (in *clientInstaller) download(ctx context.Context, root *os.Root) error {

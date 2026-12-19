@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -133,12 +134,12 @@ func (t transfer) fetch(ctx context.Context, root *os.Root, limit int64, sizeKno
 		}
 		partial := t.partial()
 		var offset int64
-		if t.digest != "" && t.size > 0 {
+		if t.digest != "" {
 			if err := checkPath(root, partial); err != nil {
 				return err
 			}
 			st, err := root.Lstat(partial)
-			if err == nil && st.Mode().IsRegular() && st.Size() < t.size {
+			if err == nil && st.Mode().IsRegular() && st.Size() < limit && (t.size == 0 || st.Size() < t.size) {
 				offset = st.Size()
 			} else if err != nil && !os.IsNotExist(err) {
 				return err
@@ -153,6 +154,17 @@ func (t transfer) fetch(ctx context.Context, root *os.Root, limit int64, sizeKno
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode == http.StatusPartialContent {
+			if t.size == 0 {
+				_, raw, _ := strings.Cut(resp.Header.Get("Content-Range"), "/")
+				total, e := strconv.ParseInt(raw, 10, 64)
+				if e != nil || total <= offset || total > limit {
+					return restart(root, partial)
+				}
+				t.size = total
+				if sizeKnown != nil {
+					sizeKnown(total)
+				}
+			}
 			expected := fmt.Sprintf("bytes %d-%d/%d", offset, t.size-1, t.size)
 			if resp.Header.Get("Content-Range") != expected || resp.ContentLength >= 0 && resp.ContentLength != t.size-offset || resp.Header.Get("Content-Encoding") != "" && resp.Header.Get("Content-Encoding") != "identity" {
 				return restart(root, partial)
@@ -241,7 +253,7 @@ func restart(root *os.Root, partial string) error {
 }
 
 func (t transfer) partial() string {
-	key := fmt.Sprintf("%s\x00%s\x00%s\x00%d", t.path, t.url, t.digest, t.size)
+	key := fmt.Sprintf("%s\x00%s\x00%s", t.path, t.url, t.digest)
 	return path.Join("cache/partial", fmt.Sprintf("%x.part", sha256.Sum256([]byte(key))))
 }
 

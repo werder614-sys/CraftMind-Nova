@@ -74,20 +74,25 @@ func openRequest(ctx context.Context, method, u string, offset int64) (*http.Res
 	}
 	return s, nil
 }
-func JSON(ctx context.Context, u string, v any) error {
+func readMetadata(ctx context.Context, u string, limit int64, decode func([]byte) error) error {
 	return retry(ctx, "", func() error {
 		b, e := openRequest(ctx, http.MethodGet, u, 0)
 		if e != nil {
 			return e
 		}
 		defer b.Body.Close()
-		data, e := io.ReadAll(io.LimitReader(b.Body, maxMetadata+1))
+		data, e := io.ReadAll(io.LimitReader(b.Body, limit+1))
 		if e != nil {
 			return e
 		}
-		if len(data) > maxMetadata {
+		if int64(len(data)) > limit {
 			return fmt.Errorf("metadata exceeds size limit")
 		}
+		return decode(data)
+	})
+}
+func JSON(ctx context.Context, u string, v any) error {
+	return readMetadata(ctx, u, maxMetadata, func(data []byte) error {
 		if !json.Valid(data) {
 			return retryable{fmt.Errorf("invalid metadata response"), 0}
 		}
@@ -178,6 +183,7 @@ func (plan *plan) metadata(ctx context.Context, t transfer, dest any) error {
 	if !providerURL(t.url) || len(t.digest) != 40 || t.size > maxMetadata {
 		return fmt.Errorf("invalid metadata for %s", t.path)
 	}
+	ctx = context.WithValue(ctx, retryKey{}, notice(plan.transferEvent))
 	if err := t.ensure(ctx, plan.root, maxMetadata); err != nil {
 		return err
 	}
