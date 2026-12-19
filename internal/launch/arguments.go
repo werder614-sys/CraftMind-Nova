@@ -74,18 +74,54 @@ func substitute(args []string, values map[string]string) ([]string, error) {
 
 // Profiles are data, not a way to inject a javaagent, alternate classpath,
 // response file or a different main class. Check templates before expansion.
-func validateJVM(args []string, libs map[string]bool) error {
+func property(arg string, loader bool, host install.Platform, seen map[string]bool) bool {
+	key, value, ok := strings.Cut(arg, "=")
+	if !ok || seen[key] {
+		return false
+	}
+	seen[key] = true
+	if loader {
+		switch key {
+		case "-DignoreList", "-DmergeModules":
+			return moduleList.MatchString(arg) && !strings.ContainsAny(strings.ReplaceAll(value, "${version_name}", ""), "${}")
+		case "-DlibraryDirectory":
+			return value == "${library_directory}"
+		case "-Djava.net.preferIPv6Addresses":
+			return value == "system"
+		case "-DFabricMcEmu":
+			return value == " net.minecraft.client.main.Main "
+		}
+		return false
+	}
+	switch key {
+	case "-Dos.name", "-Dos.version":
+		return host.OS == "windows" && strings.HasPrefix(host.Version, "10.") && ((key == "-Dos.name" && value == "Windows 10") || (key == "-Dos.version" && value == "10.0"))
+	case "-Dminecraft.launcher.brand":
+		return value == "${launcher_name}"
+	case "-Dminecraft.launcher.version":
+		return value == "${launcher_version}"
+	}
+	suffix, known := map[string]string{"-Djava.library.path": "/java", "-Djna.tmpdir": "/jna", "-Dorg.lwjgl.system.SharedLibraryExtractPath": "/lwjgl", "-Dio.netty.native.workdir": "/netty"}[key]
+	return known && (value == "${natives_directory}" || value == "${natives_directory}"+suffix)
+}
+
+// A flag may not consume an operand or override a property across profiles.
+func validateJVM(args []string, libs map[string]bool, loader bool, host install.Platform) error {
+	seen := map[string]bool{}
 	cp := false
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		switch a {
 		case "-cp", "-classpath":
 			i++
-			if cp || i >= len(args) || args[i] != "${classpath}" {
+			if loader || cp || i >= len(args) || args[i] != "${classpath}" {
 				return errors.New("invalid classpath argument")
 			}
 			cp = true
 		case "-p", "--module-path":
+			if !loader {
+				return errors.New("module path outside loader profile")
+			}
 			i++
 			if i >= len(args) {
 				return errors.New("missing module path")
@@ -107,29 +143,22 @@ func validateJVM(args []string, libs map[string]bool) error {
 				return errors.New("invalid module selection")
 			}
 		case "--sun-misc-unsafe-memory-access=allow", "--enable-native-access=ALL-UNNAMED",
-			"-Djava.library.path=${natives_directory}/java", "-Djna.tmpdir=${natives_directory}/jna",
-			"-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}/lwjgl", "-Dio.netty.native.workdir=${natives_directory}/netty",
 			"-XstartOnFirstThread", "-Xss1M", "-XX:+UnlockDiagnosticVMOptions", "-XX:-UseBASE64Intrinsics",
-			"-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump",
-			"-Djava.library.path=${natives_directory}", "-Djna.tmpdir=${natives_directory}",
-			"-Dorg.lwjgl.system.SharedLibraryExtractPath=${natives_directory}", "-Dio.netty.native.workdir=${natives_directory}",
-			"-Dminecraft.launcher.brand=${launcher_name}", "-Dminecraft.launcher.version=${launcher_version}",
-			"-Djava.net.preferIPv6Addresses=system", "-DlibraryDirectory=${library_directory}",
-			"-DFabricMcEmu= net.minecraft.client.main.Main ":
+			"-XX:HeapDumpPath=MojangTricksIntelDriversForPerformance_javaw.exe_minecraft.exe.heapdump":
 		default:
-			if !moduleList.MatchString(a) {
+			if !property(a, loader, host, seen) {
 				key, _, _ := strings.Cut(a, "=")
 				if !safeOption.MatchString(key) {
 					key = "[redacted]"
 				}
 				return fmt.Errorf("unsupported JVM option %s at arguments.jvm[%d]", key, i)
 			}
-			if strings.Contains(strings.ReplaceAll(a, "${version_name}", ""), "$") {
-				return errors.New("unsupported module placeholder")
-			}
 		}
 	}
-	if !cp {
+	if seen["-Dos.name"] != seen["-Dos.version"] {
+		return errors.New("incomplete OS properties")
+	}
+	if !loader && !cp {
 		return errors.New("missing classpath")
 	}
 	return nil
@@ -209,12 +238,23 @@ func commandArgs(game install.Game, root, natives string, player auth.Identity, 
 		values["user_type"], values["clientid"], values["auth_xuid"] = "msa", auth.ClientID, player.XUID
 	}
 	features := map[string]bool{"is_demo_user": player.Demo}
-	jvm, err := expand(p.Arguments.JVM, host, features)
-	if err != nil {
-		return nil, 0, err
+	split := len(p.Arguments.JVM)
+	if p.InheritsFrom != "" {
+		split = p.BaseJVM
+		if split < 1 || split > len(p.Arguments.JVM) {
+			return nil, 0, errors.New("invalid JVM inheritance boundary")
+		}
 	}
-	if err := validateJVM(jvm, libs); err != nil {
-		return nil, 0, fmt.Errorf("profile %s (base %s): %w", p.ID, p.InheritsFrom, err)
+	var jvm []string
+	for i, raw := range [][]json.RawMessage{p.Arguments.JVM[:split], p.Arguments.JVM[split:]} {
+		args, err := expand(raw, host, features)
+		if err == nil {
+			err = validateJVM(args, libs, i == 1, host)
+		}
+		if err != nil {
+			return nil, 0, fmt.Errorf("profile %s (base %s), %s: %w", p.ID, p.InheritsFrom, []string{"Minecraft", "loader"}[i], err)
+		}
+		jvm = append(jvm, args...)
 	}
 	// BootstrapLauncher must ignore the unpatched client by its actual
 	// filename. Nova shares <mc>.jar between child profiles instead of

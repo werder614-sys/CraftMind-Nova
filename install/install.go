@@ -120,6 +120,8 @@ type Library struct {
 type JavaVersion = javaruntime.Requirement
 
 type Profile struct {
+	// Computed only by inherit. A downloaded profile cannot set its own trust boundary.
+	BaseJVM                           int `json:"-"`
 	ID, InheritsFrom, MainClass, Type string
 	Downloads                         struct{ Client File }
 	AssetIndex                        File
