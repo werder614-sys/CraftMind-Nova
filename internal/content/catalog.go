@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -132,38 +133,51 @@ func read(ctx context.Context, address, key string, target any) error {
 		if modrinth && e == nil {
 			observeAPI(res)
 		}
-		if !modrinth || attempt == 2 || e == nil && res.StatusCode != 429 && res.StatusCode < 500 {
-			break
-		}
-		if e == nil {
+		var problem error
+		again := false
+		switch {
+		case e != nil:
+			problem = errors.New("Каталог недоступен. Проверьте подключение.")
+			again = true
+		case res.StatusCode == 200:
+			const limit = 32 << 20
+			raw, err := io.ReadAll(io.LimitReader(res.Body, limit+1))
 			res.Body.Close()
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if len(raw) > limit {
+				return errors.New("Ответ каталога превышает лимит 32 МиБ.")
+			}
+			if err == nil && json.Valid(raw) {
+				if json.Unmarshal(raw, target) != nil {
+					return errors.New("Неизвестный формат ответа каталога.")
+				}
+				return nil
+			}
+			problem = errors.New("Не удалось получить полный ответ каталога. Повторите запрос.")
+			again = true
+		default:
+			res.Body.Close()
+			if res.StatusCode == 404 {
+				return ErrMissing
+			}
+			again = res.StatusCode == 408 || res.StatusCode == 429 || res.StatusCode >= 500
+			problem = errors.New("Каталог отклонил запрос. Проверьте фильтры и повторите попытку.")
+			if res.StatusCode == 429 {
+				problem = errors.New("Превышен лимит запросов. Повторите позже.")
+			}
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if !modrinth || !again || attempt == 2 {
+			return problem
 		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(time.Second / 2 << attempt):
+		case <-time.After((time.Second / 2 << attempt) + rand.N(150*time.Millisecond)):
 		}
 	}
-	if e != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return errors.New("Каталог недоступен. Проверьте подключение.")
-	}
-	defer res.Body.Close()
-	if res.StatusCode == http.StatusNotFound {
-		return ErrMissing
-	}
-	if res.StatusCode == 429 {
-		return errors.New("Превышен лимит запросов. Повторите позже.")
-	}
-	if res.StatusCode != 200 {
-		return errors.New("Каталог отклонил запрос. Проверьте фильтры и повторите попытку.")
-	}
-	const limit = 16 << 20
-	raw, e := io.ReadAll(io.LimitReader(res.Body, limit+1))
-	if e != nil || len(raw) > limit || json.Unmarshal(raw, target) != nil {
-		return errors.New("Некорректный ответ каталога.")
-	}
-	return nil
 }
