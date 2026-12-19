@@ -47,8 +47,8 @@ func TestConceptSuite(t *testing.T) {
 				t.Log(phase, n, all, total.Load())
 			}
 		})
-		t.Log(stage, len(items), "items", time.Since(start), "Modrinth", api.Load(), "total", total.Load(), "pairs", r.Discovered, "checked", r.Checked, "rejected", r.Rejected, "variants", len(r.Matches), "partial", r.Partial, r.Notices)
-		if e != nil || len(r.Matches) == 0 || r.Checked+r.Rejected != r.Discovered {
+		t.Log(stage, len(items), "items", time.Since(start), "Modrinth", api.Load(), "total", total.Load(), "pairs", r.Discovered, "checked", r.Checked, "rejected", r.Rejected, "unchecked", r.Unchecked, "variants", len(r.Matches), "partial", r.Partial, r.Notices)
+		if e != nil || len(r.Matches) == 0 || r.Checked+r.Rejected+r.Unchecked != r.Discovered {
 			t.Fatal(e)
 		}
 		port := false

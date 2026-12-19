@@ -11,6 +11,7 @@ import (
 
 	"craftmind.local/nova/install"
 	"craftmind.local/nova/internal/auth"
+	"craftmind.local/nova/internal/collection"
 	"craftmind.local/nova/internal/launch"
 	"craftmind.local/nova/internal/logsafe"
 )
@@ -29,6 +30,8 @@ type Status struct {
 
 type Service struct {
 	plans          map[string]snapshot
+	retrySession   collection.Session
+	retryScope     [3]string
 	inventory      *install.Inventory
 	cancelAnalysis context.CancelFunc
 	ctx            context.Context

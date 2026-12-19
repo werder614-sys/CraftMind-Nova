@@ -28,7 +28,7 @@ type Node struct {
 	Published                                       string
 	alternatives                                    []string
 	ID, Original, Role, Title, Icon, Client, Server string
-	Auto, Excluded, Unused                          bool
+	Auto, Excluded, Unused, Pending                 bool
 	Selected                                        Option
 	Options                                         []Option
 	File                                            content.File
@@ -44,12 +44,19 @@ type Report struct {
 }
 
 func (n *Node) issue(level, code, why, other, solution string) {
+	if level == "block" && (code == "error" || code == "unknown" || code == "pending") {
+		n.Pending = true
+	}
 	i := Issue{level, code, why, other, solution}
 	if !slices.Contains(n.Issues, i) {
 		n.Issues = append(n.Issues, i)
 	}
 }
 func (n *Node) block(code, why string) {
+	if code == "error" || code == "unknown" {
+		n.issue("block", code, why, "", "Повторите запрос или проверьте данные проекта.")
+		return
+	}
 	n.issue("block", code, why, "", "Смените версию, загрузчик или состав сборки.")
 }
 func (n *Node) failed() bool {
@@ -188,7 +195,7 @@ func (s *solver) expand(pins map[string]string) (*graph, error) {
 		if pin == "" {
 			pin = s.prefer[n.ID]
 		}
-		s.selectVersion(n, pin)
+		s.selectCached(n, pin)
 		for _, id := range g.decisions[n.ID].Parents {
 			if dep := g.byID[id]; dep != nil && dep.Unused {
 				dep.Unused = false
@@ -204,7 +211,11 @@ func (s *solver) expand(pins map[string]string) (*graph, error) {
 				if _, ok := s.owners[e.Pin]; !ok {
 					id, err := s.cat.VersionProject(s.ctx, e.Pin)
 					if err != nil {
-						n.block("error", "Не удалось определить проект версии "+e.Pin)
+						if errors.Is(err, content.ErrMissing) {
+							n.block("missing", "Версия зависимости не найдена: "+e.Pin)
+						} else {
+							n.block("error", "Не удалось определить проект версии "+e.Pin)
+						}
 						continue
 					}
 					s.owners[e.Pin] = id
@@ -346,7 +357,7 @@ func (g *graph) constraints() map[string]string {
 	pins := map[string]string{}
 	for _, n := range g.nodes {
 		for _, e := range n.Edges {
-			if e.Kind != "required" || e.Pin == "" {
+			if e.Kind != "required" || e.Pin == "" || e.ID == "" {
 				continue
 			}
 			prev := pins[e.ID]
@@ -402,6 +413,9 @@ func (g *graph) inspect(n *Node) {
 		present := dep != nil && dep.active() && dep.Selected.ID != ""
 		switch e.Kind {
 		case "required":
+			if e.ID == "" || dep != nil && dep.Pending {
+				continue
+			}
 			if !present || e.Pin != "" && e.Pin != dep.Selected.ID || !constraints.Matches(dep.Selected.Number, e.Range) {
 				n.issue("block", "dependency", "Не выполнено требование "+n.Title+" → "+e.ID+" "+e.Pin+e.Range, e.ID, "Проверьте связанные версии.")
 			} else {
@@ -422,11 +436,17 @@ func (g *graph) inspect(n *Node) {
 	}
 	for _, id := range g.decisions[n.ID].Parents {
 		p := g.byID[id]
+		if p != nil && p.Pending {
+			continue
+		}
 		if p == nil || p.Selected.ID == "" {
 			n.issue("block", "parent", "Отсутствует указанный кор-мод.", id, "Верните кор-мод или уточните связи.")
 		} else {
 			parents[id] = true
 		}
+	}
+	if n.Pending {
+		return
 	}
 	if n.Role == "integration" && len(parents) < 2 {
 		n.issue("warning", "parent", "Связи подтверждены не полностью.", "", "Уточните необходимые проекты вручную.")
@@ -464,6 +484,30 @@ func (g *graph) finish(t Target) Report {
 	g.cycles()
 	r := Report{Target: t, Nodes: g.nodes}
 	names := map[string]*Node{}
+	// A failed lookup is not evidence that the required project is absent.
+	// Resolve this state transitively before checking parent counts and pins.
+	for changed := true; changed; {
+		changed = false
+		for _, n := range g.nodes {
+			if !n.active() || n.Pending {
+				continue
+			}
+			wait := func(id string) {
+				if d := g.byID[id]; d != nil && d.Pending {
+					n.issue("block", "pending", "Нужны данные связанного проекта.", id, "Повторите запрос метаданных.")
+					changed = true
+				}
+			}
+			for _, e := range n.Edges {
+				if e.Kind == "required" {
+					wait(e.ID)
+				}
+			}
+			for _, id := range g.decisions[n.ID].Parents {
+				wait(id)
+			}
+		}
+	}
 	for _, n := range g.nodes {
 		g.inspect(n)
 		if id := ports[n.ID]; id != "" && n.active() {
@@ -509,7 +553,7 @@ func (g *graph) finish(t Target) Report {
 			n.issue("info", "ok", "По объявленным данным.", "", "")
 		}
 		for _, i := range n.Issues {
-			if i.Code == "error" || i.Code == "unknown" {
+			if n.Pending || i.Code == "error" || i.Code == "unknown" {
 				r.Incomplete = true
 			}
 			if i.Level == "block" {
