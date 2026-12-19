@@ -13,12 +13,14 @@ import (
 )
 
 // Progress counts unique payloads. Done includes cached files. Received and
-// Total count only transferred bytes, excluding metadata used to build the plan.
+// Total count unique payload bytes (including reused prefixes), excluding metadata used to build the plan.
 type Progress struct {
 	Phase, Path         string
 	Count, Done, Cached int
 	Received, Total     int64
 	Unknown             bool
+	Retry, WaitMS       int
+	Resumed             int64
 }
 
 type plan struct {
@@ -51,6 +53,7 @@ func runPlan(ctx context.Context, dir string, report func(Progress), prepare fun
 
 func withPlan(ctx context.Context, root *os.Root, report func(Progress), prepare func(*plan) error) error {
 	p := &plan{root: root, report: report, dest: make(map[string]transfer)}
+	ctx = context.WithValue(ctx, retryKey{}, notice(p.transferEvent))
 	p.stage("preparing")
 	if err := prepare(p); err != nil {
 		return err
@@ -78,6 +81,17 @@ func (p *plan) add(t transfer) error {
 	p.dest[key] = t
 	p.files = append(p.files, t)
 	return nil
+}
+
+func (p *plan) transferEvent(name string, attempt int, wait time.Duration, resumed int64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.report != nil {
+		event := p.progress
+		event.Path, event.Retry, event.WaitMS, event.Resumed = name, attempt, int(wait.Milliseconds()), resumed
+		event.Unknown = p.unknown != 0
+		p.report(event)
+	}
 }
 
 func (p *plan) notify() {

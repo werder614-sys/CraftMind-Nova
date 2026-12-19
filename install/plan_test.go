@@ -123,7 +123,16 @@ func TestInterruptedTransferPreservesPreviousFile(t *testing.T) {
 			}
 			old, err := os.ReadFile(dst)
 			entries, e := os.ReadDir(dir)
-			if err != nil || e != nil || string(old) != "old" || len(entries) != 1 {
+			expected := 1
+			if reason == "short response" {
+				expected++
+				f := transfer{"client.jar", origin + "client", want, 3}
+				prefix, err := os.ReadFile(filepath.Join(dir, f.partial()))
+				if err != nil || string(prefix) != "n" {
+					t.Fatal("unexpected checkpoint", prefix, err)
+				}
+			}
+			if err != nil || e != nil || string(old) != "old" || len(entries) != expected {
 				t.Fatalf("previous file or cleanup: %q, %v, %v, %v", old, entries, err, e)
 			}
 		})

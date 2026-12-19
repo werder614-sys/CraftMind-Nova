@@ -47,36 +47,52 @@ func get(ctx context.Context, u string) (*http.Response, error) {
 	return request(ctx, http.MethodGet, u)
 }
 
-func request(ctx context.Context, method, u string) (*http.Response, error) {
+func openRequest(ctx context.Context, method, u string, offset int64) (*http.Response, error) {
 	r, e := http.NewRequestWithContext(ctx, method, u, nil)
 	if e != nil {
 		return nil, e
 	}
 	r.Header.Set("User-Agent", "CraftmindNova/"+Version+" (github.com/werder614-sys/CraftMind-Nova)")
+	if offset > 0 {
+		r.Header.Set("Range", fmt.Sprintf("bytes=%d-", offset))
+	}
+	r.Header.Set("Accept-Encoding", "identity")
 	s, e := Client.Do(r)
 	if e != nil {
 		return nil, e
 	}
-	if s.StatusCode != 200 {
+	if s.StatusCode != 200 && !(offset > 0 && s.StatusCode == 206) {
 		s.Body.Close()
-		return nil, fmt.Errorf("%s returned HTTP %d", r.URL.Hostname(), s.StatusCode)
+		e = fmt.Errorf("%s returned HTTP %d", r.URL.Hostname(), s.StatusCode)
+		if s.StatusCode == 416 && offset > 0 {
+			return nil, errRange
+		}
+		if s.StatusCode == 408 || s.StatusCode == 429 || s.StatusCode >= 500 && s.StatusCode <= 599 {
+			return nil, retryable{e, retryAfter(s.Header.Get("Retry-After"), time.Now())}
+		}
+		return nil, e
 	}
 	return s, nil
 }
 func JSON(ctx context.Context, u string, v any) error {
-	b, e := get(ctx, u)
-	if e != nil {
-		return e
-	}
-	defer b.Body.Close()
-	data, e := io.ReadAll(io.LimitReader(b.Body, maxMetadata+1))
-	if e != nil {
-		return e
-	}
-	if len(data) > maxMetadata {
-		return fmt.Errorf("metadata exceeds size limit")
-	}
-	return json.Unmarshal(data, v)
+	return retry(ctx, "", func() error {
+		b, e := openRequest(ctx, http.MethodGet, u, 0)
+		if e != nil {
+			return e
+		}
+		defer b.Body.Close()
+		data, e := io.ReadAll(io.LimitReader(b.Body, maxMetadata+1))
+		if e != nil {
+			return e
+		}
+		if len(data) > maxMetadata {
+			return fmt.Errorf("metadata exceeds size limit")
+		}
+		if !json.Valid(data) {
+			return retryable{fmt.Errorf("invalid metadata response"), 0}
+		}
+		return json.Unmarshal(data, v)
+	})
 }
 func Search(ctx context.Context, q string, v any) error {
 	return JSON(ctx, "https://api.modrinth.com/v2/search?"+url.Values{"query": {q}, "facets": {`[["project_type:mod"]]`}, "limit": {"20"}}.Encode(), v)

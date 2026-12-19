@@ -25,6 +25,8 @@ export function display(s) {
   $("cancel").textContent = running ? "Остановить игру" : "Отменить";
   $("status").dataset.state = s.Result;
   let state = busy ? (s.Canceling ? "Останавливаем…" : phases[p.Phase] || "Подготовка…") : results[s.Result] || "Ожидание";
+  if (busy && !s.Canceling && p.Retry) state += " · Попытка " + p.Retry + " через " + Math.ceil(p.WaitMS/1000) + " с";
+  if (busy && !s.Canceling && p.Resumed) state += " · Продолжаем с " + mib.format(p.Resumed / 1048576) + " МиБ";
   if (s.Outcome?.Started) state += " · Код " + s.Outcome.ExitCode;
   $("status").textContent = state;
   const complete = ["installed", "ready", "exited"].includes(s.Result);

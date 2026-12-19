@@ -273,6 +273,8 @@ func packCache(f transfer) string {
 func unpack(ctx context.Context, root *os.Root, r PackRequest, a content.Archive, report func(Progress)) error {
 	archive := "cache/modpacks/" + a.SHA512 + ".mrpack"
 	t := transfer{archive, a.URL, a.SHA512, a.Size}
+	p := &plan{report: report, progress: Progress{Phase: "preparing"}}
+	ctx = context.WithValue(ctx, retryKey{}, notice(p.transferEvent))
 	if err := t.ensure(ctx, root, 128<<20); err != nil {
 		return err
 	}
