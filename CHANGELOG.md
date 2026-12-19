@@ -4,6 +4,11 @@
 
 ## Unreleased · 0.7.0-dev
 
+- CN-001. Validate inherited JVM arguments by source, including Mojang's conditional Windows properties in 1.19.2. Report low Java memory clearly.
+- CN-002. Accept safe client pack destinations without filename exceptions and reject ambiguous paths across index and override layers.
+- CN-003. Retry transient transfers with cancellable waits and resume interrupted, digest-pinned files after restarting installation.
+- CN-004. Show pending metadata separately from incompatibility. Retry affected solutions and preserve unrelated successful work. See [recovery and verification](docs/AUTOMATIC.md#incomplete-results-and-retry).
+
 - Start from a wishlist, including unassigned mods. Compare a ranked list of game and loader versions with core coverage, dependencies and blockers. Manual analysis remains available.
 - Compare all discovered pairs across original projects and proposed ports. Check integrations using recursive requirements, revisit pinned dependency conflicts and report partial searches. See [the 39-project run](docs/AUTOMATIC.md#measured-run).
 - Support a separate rebuilt copy, explicit library retention, local and global alternative searches and shared verified JAR storage.
