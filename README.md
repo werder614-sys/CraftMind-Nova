@@ -31,18 +31,18 @@ On **Linux x64**, install GTK 3 and WebKitGTK 4.1, enable a Secret Service keyri
 - Select a card in **Библиотека**. A check mark and outline identify the active instance. **Обзор** (Discover) keeps that selection and shows its wishlist count. The bottom **Играть** button launches the selected installation.
 - Choose **Создать сборку → Пустой проект** for an empty project. Search mods, packs, resource packs and shaders, set filters and sort results. Use **Добавить в желаемое** to save metadata, then **Желаемое** to view or remove items. Use **Установить** on the project card to prepare the game later.
 - For a ready-made pack, open **Обзор → Модпаки**, find a trusted Modrinth pack and click **Установить**. Choose an unused instance name and a release, then confirm. Mods run third-party code with your permissions.
-- Supported client `.mrpack` archives use Modrinth CDN URLs for required files and a restricted set of override paths. External download hosts and unsupported paths are rejected. Optional and server-only files are skipped. Install a new version as a separate instance.
+- Supported client `.mrpack` archives use Modrinth CDN URLs for required files and safe relative destinations. External download hosts and unsupported paths are rejected. Optional and server-only files are skipped. Install a new version as a separate instance.
 - On Linux we installed [FPS Modpack 2.6](https://modrinth.com/modpack/nJ2Rn3SV/version/RnOABzNk) through Discover and reached the demo menu on Fabric 0.16.7. We also verified independent wishlists across restarts. See the [integration report](docs/DISCOVERY.md).
 
 In the account bar, **Minecraft: Java Edition** appears green for verified access, red for missing access and gray for pending or unknown status.
 
 ## Build a collection
 
-**Experimental branch** · [Windows and Linux checks](https://github.com/werder614-sys/CraftMind-Nova/actions?query=branch%3Afeature%2Fsolver-runtime). Open a successful run and download the Windows x64 artifact. Extract it and run `CraftMind-Nova.exe` with WebView2 installed. See the [acceptance checklist](docs/AUTOMATIC.md#windows-acceptance).
+**Experimental branch** · [Windows and Linux checks](https://github.com/werder614-sys/CraftMind-Nova/actions?query=branch%3Afix%2Finstall-launch-analysis). Open a successful run and download the Windows x64 artifact. Extract it and run `CraftMind-Nova.exe` with WebView2 installed. See the [acceptance checklist](docs/AUTOMATIC.md#windows-acceptance).
 
 Start with the experience you want. The solver checks cores, integrations and their requirements before choosing loader versions. Create Fabric can appear in its own branch even when Create favors Forge. Use **Подобрать альтернативу** to switch between local and global search. Check every proposed substitution and review unused libraries. A global search does not certify equivalence. The [39-project benchmark](docs/AUTOMATIC.md#measured-run) shows how to read the results.
 
-Client packs can now include `overrides/icon.png`. Java follows the game profile and stronger loader requirements. Minecraft 26.2 uses Java 25. For target changes, **Создать отдельную копию** keeps the original installation intact.
+Retry a stopped installation to reuse verified files and eligible partial transfers. In incomplete automatic results choose **Повторить запрос недостающих данных** to [recover missing metadata](docs/AUTOMATIC.md#incomplete-results-and-retry). Client packs can include safe root files and custom directories. Java follows the game profile and stronger loader requirements. Minecraft 26.2 uses Java 25. For target changes, **Создать отдельную копию** keeps the original installation intact.
 
 1. Create an empty project and add **AppleSkin**, **Sodium** and **Cloth Config API** to its wishlist in Discover.
 2. Open **Желаемое**. Drag AppleSkin to Core, Sodium to Optional and Cloth Config API to Library. You can also use each card's selector. The launcher saves roles immediately without downloading mods.

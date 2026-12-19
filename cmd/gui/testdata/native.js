@@ -136,6 +136,7 @@
     byId("start").click();
     await until(() => byId("status").dataset.state === "installed" &&
       document.querySelector('[aria-label="Выбрать · Nova Test"]') && !byId("start").disabled, "install");
+    if (!events.some(s => s.Overall.Retry === 2 && s.Overall.WaitMS > 0)) throw new Error("missing automatic retry");
     if (byId("percent").textContent !== "100%") throw new Error("final progress");
     openInstaller();
     byId("start").click();
@@ -193,7 +194,11 @@
     role.dispatchEvent(new Event("change"));
     await until(() => document.querySelector('[data-role="core"] .wish select:enabled'), "classification");
     byId("analyze").click();
-    await until(()=>document.querySelector(".recommended .quiet"),"automatic core");
+    await until(()=>byId("buildStatus").textContent.includes("Неполный анализ") && document.querySelector("#verdicts > button"),"incomplete port search");
+    if (document.querySelector(".recommended")) throw new Error("recommended a partial result");
+    document.querySelector("#verdicts > button").click();
+    await until(()=>document.querySelector(".recommended .quiet"),"automatic core retry");
+    if (byId("wishCount").textContent !== "1") throw new Error("retry changed wishlist");
     byId("manual").click();
     await until(() => !byId("resolve").disabled && byId("buildVersion").value, "target");
     byId("resolve").click();

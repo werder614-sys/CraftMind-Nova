@@ -18,6 +18,7 @@ func TestFabric262Profile(t *testing.T) {
 	if e != nil || json.Unmarshal(raw, &g.Profile.Arguments) != nil {
 		t.Fatal("missing profile", e)
 	}
+	g.Profile.BaseJVM = len(g.Profile.Arguments.JVM) - 3
 	player, _ := (auth.Demo{Nickname: "Nova_Test"}).Identity(t.Context())
 	for _, osName := range []string{"windows", "linux"} {
 		args, _, e := commandArgs(g, "My Data", "native dir", player, 3072, install.Platform{OS: osName, Arch: "amd64"})

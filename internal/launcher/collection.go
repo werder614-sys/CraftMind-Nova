@@ -14,11 +14,11 @@ import (
 )
 
 type Analysis struct {
-	ID                       string
-	Result                   collection.Report
-	Total, Supported         map[string]int
-	Count, All, CoreCoverage int
-	Changes                  *install.Changes
+	ID                        string
+	Result                    collection.Report
+	Total, Supported, Pending map[string]int
+	Count, All, CoreCoverage  int
+	Changes                   *install.Changes
 }
 type snapshot struct {
 	Analysis
@@ -58,11 +58,11 @@ func (s *Service) analysisContext() (context.Context, func(), error) {
 }
 
 type Suggestions struct {
-	Partial                       bool
-	Discovered, Checked, Rejected int
-	Choices                       []Analysis
-	Notices                       []string
-	NoCommonCore                  bool
+	Partial                                          bool
+	Discovered, Checked, Rejected, Unchecked, Reused int
+	Choices                                          []Analysis
+	Notices                                          []string
+	NoCommonCore                                     bool
 }
 
 func (s *Service) Inspect(root, name string, progress collection.Progress) (*install.Inventory, error) {
@@ -120,12 +120,22 @@ func (s *Service) Analyze(root, name string, t collection.Target, edit string, i
 		if err != nil {
 			return out, err
 		}
-		sel, err := collection.Discover(ctx, content.Modrinth{}, items, games, install.LoaderVersions, progress)
+		// analysisContext serializes access, including retries in the same editor.
+		scope := [3]string{root, name, edit}
+		if s.retryScope != scope {
+			s.retrySession = collection.Session{}
+			s.retryScope = scope
+		}
+		sel, err := s.retrySession.Discover(ctx, content.Modrinth{}, items, games, install.LoaderVersions, progress)
 		if err != nil {
 			return out, err
 		}
 		matches = sel.Matches
 		out.Partial = sel.Partial
+		out.Unchecked, out.Reused = sel.Unchecked, sel.Reused
+		if !sel.Partial {
+			s.retrySession = collection.Session{}
+		}
 		out.Discovered = sel.Discovered
 		out.Checked = sel.Checked
 		out.Rejected = sel.Rejected
@@ -159,7 +169,7 @@ func (s *Service) Analyze(root, name string, t collection.Target, edit string, i
 	}
 	plans := map[string]snapshot{}
 	for _, m := range matches {
-		a := Analysis{ID: rand.Text(), Result: m.Report, Total: m.Total, Supported: m.Supported, Count: m.Count, All: m.All, CoreCoverage: m.CoreCoverage}
+		a := Analysis{ID: rand.Text(), Result: m.Report, Total: m.Total, Supported: m.Supported, Pending: m.Pending, Count: m.Count, All: m.All, CoreCoverage: m.CoreCoverage}
 		if inv != nil {
 			c := inv.Preview(m.Report)
 			a.Changes = &c

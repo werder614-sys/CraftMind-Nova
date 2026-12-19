@@ -6,10 +6,14 @@ import (
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"hash"
 	"io"
+	"net/http"
 	"os"
+	"path"
+	"strconv"
 	"strings"
 )
 
@@ -114,46 +118,143 @@ func (w progressWriter) Write(b []byte) (int, error) {
 }
 
 func (t transfer) fetch(ctx context.Context, root *os.Root, limit int64, sizeKnown, received func(int64)) error {
-	resp, err := get(ctx, t.url)
-	if err != nil {
+	// Only a provider-pinned whole-file digest can authenticate a reused prefix.
+	var credited int64
+	return retry(ctx, t.path, func() error {
+		var done int64
+		credit := func(n int64) {
+			done += n
+			if done > credited && received != nil {
+				received(done - credited)
+				credited = done
+			}
+		}
+		if t.size > limit {
+			return fmt.Errorf("file too large: %s", t.path)
+		}
+		partial := t.partial()
+		var offset int64
+		if t.digest != "" {
+			if err := checkPath(root, partial); err != nil {
+				return err
+			}
+			st, err := root.Lstat(partial)
+			if err == nil && st.Mode().IsRegular() && st.Size() < limit && (t.size == 0 || st.Size() < t.size) {
+				offset = st.Size()
+			} else if err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+		resp, err := openRequest(ctx, http.MethodGet, t.url, offset)
+		if errors.Is(err, errRange) {
+			return restart(root, partial)
+		}
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode == http.StatusPartialContent {
+			if t.size == 0 {
+				_, raw, _ := strings.Cut(resp.Header.Get("Content-Range"), "/")
+				total, e := strconv.ParseInt(raw, 10, 64)
+				if e != nil || total <= offset || total > limit {
+					return restart(root, partial)
+				}
+				t.size = total
+				if sizeKnown != nil {
+					sizeKnown(total)
+				}
+			}
+			expected := fmt.Sprintf("bytes %d-%d/%d", offset, t.size-1, t.size)
+			if resp.Header.Get("Content-Range") != expected || resp.ContentLength >= 0 && resp.ContentLength != t.size-offset || resp.Header.Get("Content-Encoding") != "" && resp.Header.Get("Content-Encoding") != "identity" {
+				return restart(root, partial)
+			}
+			reportTransfer(ctx, t.path, 0, 0, offset)
+		} else {
+			offset = 0
+			if resp.ContentLength > 0 {
+				if t.size > 0 && resp.ContentLength != t.size {
+					return fmt.Errorf("unexpected size for %s", t.path)
+				}
+				if resp.ContentLength > limit {
+					return fmt.Errorf("file too large: %s", t.path)
+				}
+				if t.size == 0 {
+					t.size = resp.ContentLength
+					if sizeKnown != nil {
+						sizeKnown(t.size)
+					}
+				}
+			}
+		}
+		if t.size > 0 {
+			limit = t.size
+		}
+		h := hasher(t.digest)
+		var interrupted error
+		err = atomicStage(root, t.path, func(w io.Writer) (string, error) {
+			out := io.MultiWriter(w, h, progressWriter(credit))
+			if offset > 0 {
+				f, e := root.Open(partial)
+				if e != nil {
+					return "", e
+				}
+				_, e = io.CopyN(out, contextReader{ctx, f}, offset)
+				f.Close()
+				if e != nil {
+					return "", e
+				}
+			}
+			n, e := io.Copy(out, io.LimitReader(contextReader{ctx, resp.Body}, limit-offset+1))
+			if done > limit {
+				return "", fmt.Errorf("file too large: %s", t.path)
+			}
+			if e == nil && t.size > 0 && done < t.size {
+				e = io.ErrUnexpectedEOF
+			}
+			if e != nil {
+				if n > 0 && t.digest != "" && done < t.size && (transient(e) || ctx.Err() != nil) {
+					interrupted = e
+					return partial, nil
+				}
+				return "", e
+			}
+			if done == 0 || t.digest != "" && !strings.EqualFold(t.digest, hex.EncodeToString(h.Sum(nil))) {
+				if offset > 0 {
+					return "", restart(root, partial)
+				}
+				return "", fmt.Errorf("integrity failure: %s", t.path)
+			}
+			return t.path, ctx.Err()
+		})
+		if err != nil {
+			return err
+		}
+		if interrupted != nil {
+			return interrupted
+		}
+		if t.digest == "" {
+			return writeBytes(root, t.receipt(), []byte(hex.EncodeToString(h.Sum(nil))))
+		}
+		if t.size > 0 && checkPath(root, partial) == nil {
+			_ = root.Remove(partial)
+		}
+		return nil
+	})
+}
+
+var errRange = errors.New("invalid or stale resume range")
+
+func restart(root *os.Root, partial string) error {
+	if err := root.Remove(partial); err != nil && !os.IsNotExist(err) {
 		return err
 	}
-	defer resp.Body.Close()
-	size := t.size
-	if resp.ContentLength > 0 {
-		if size > 0 && resp.ContentLength != size {
-			return fmt.Errorf("unexpected size for %s", t.path)
-		}
-		size = resp.ContentLength
-	}
-	if size > limit {
-		return fmt.Errorf("file too large: %s", t.path)
-	}
-	if size > 0 {
-		limit = size
-		if t.size == 0 && sizeKnown != nil {
-			sizeKnown(size)
-		}
-	}
-	h := hasher(t.digest)
-	err = atomicWrite(root, t.path, func(w io.Writer) error {
-		out := io.MultiWriter(w, h)
-		if received != nil {
-			out = io.MultiWriter(out, progressWriter(received))
-		}
-		n, e := io.Copy(out, io.LimitReader(contextReader{ctx, resp.Body}, limit+1))
-		if e != nil {
-			return e
-		}
-		if n == 0 || n > limit || (size > 0 && n != size) || (t.digest != "" && !strings.EqualFold(t.digest, hex.EncodeToString(h.Sum(nil)))) {
-			return fmt.Errorf("integrity failure: %s", t.path)
-		}
-		return ctx.Err()
-	})
-	if err == nil && t.digest == "" {
-		err = writeBytes(root, t.receipt(), []byte(hex.EncodeToString(h.Sum(nil))))
-	}
-	return err
+	return retryable{errRange, 0}
+}
+
+func (t transfer) partial() string {
+	key := fmt.Sprintf("%s\x00%s\x00%s", t.path, t.url, t.digest)
+	return path.Join("cache/partial", fmt.Sprintf("%x.part", sha256.Sum256([]byte(key))))
 }
 
 func (t transfer) ensure(ctx context.Context, root *os.Root, limit int64) error {

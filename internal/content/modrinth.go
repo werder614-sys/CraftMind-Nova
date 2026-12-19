@@ -42,6 +42,12 @@ func search(ctx context.Context, q Query) (Page, error) {
 		}
 	}
 	err := read(ctx, searchURL(q), "", &data)
+	if err != nil {
+		return Page{}, err
+	}
+	if data.Hits == nil || data.Total < 0 || len(data.Hits) == 0 && data.Total > q.Offset {
+		return Page{}, ErrInvalid
+	}
 	page := Page{Items: []Item{}, Total: data.Total}
 	for _, h := range data.Hits {
 		i := Item{ID: h.ID, Source: "modrinth", Kind: q.Kind, Title: h.Title, Author: h.Author, Icon: h.Icon, Description: h.Description, Downloads: h.Downloads}

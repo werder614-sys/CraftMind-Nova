@@ -104,6 +104,10 @@ var projects Memo[Project]
 var histories Memo[[]Version]
 var owners Memo[string]
 
+func validMod(p Project) bool {
+	return p.Kind == "mod" && ident.MatchString(p.ID) && p.Title != "" && p.Client != ""
+}
+
 func Metadata(ctx context.Context, id string) (Project, error) {
 	if !ident.MatchString(id) {
 		return Project{}, ErrInvalid
@@ -113,7 +117,7 @@ func Metadata(ctx context.Context, id string) (Project, error) {
 		if err := read(ctx, origin+"project/"+id, "", &p); err != nil {
 			return p, err
 		}
-		if p.ID != id || p.Kind != "mod" || p.Title == "" {
+		if !validMod(p) || p.ID != id {
 			return p, ErrInvalid
 		}
 		return p, nil
@@ -129,11 +133,11 @@ func History(ctx context.Context, id string) ([]Version, error) {
 		if err := read(ctx, origin+"project/"+id+"/version", "", &vs); err != nil {
 			return nil, err
 		}
-		if vs == nil {
+		if len(vs) == 0 {
 			return nil, ErrInvalid
 		}
 		for _, v := range vs {
-			if v.Project != id || !ident.MatchString(v.ID) {
+			if v.Project != id || !ident.MatchString(v.ID) || len(v.Games) == 0 || len(v.Loaders) == 0 || v.Number == "" || len(v.Files) == 0 {
 				return nil, ErrInvalid
 			}
 		}

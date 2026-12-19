@@ -78,6 +78,12 @@ func checkPath(root *os.Root, name string) error {
 
 // Write beside the destination, keeping any existing file intact on errors.
 func atomicWrite(root *os.Root, name string, write func(io.Writer) error) error {
+	return atomicStage(root, name, func(w io.Writer) (string, error) { return name, write(w) })
+}
+
+// Publish to the final name or a separate, untrusted resume checkpoint.
+// Never open an existing file for append (it might be a hard link).
+func atomicStage(root *os.Root, name string, write func(io.Writer) (string, error)) error {
 	if err := checkPath(root, name); err != nil {
 		return err
 	}
@@ -91,14 +97,22 @@ func atomicWrite(root *os.Root, name string, write func(io.Writer) error) error 
 		return err
 	}
 	defer root.Remove(tmp)
-	err = write(f)
+	dest, err := write(f)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
 		return err
 	}
-	return root.Rename(tmp, name)
+	if dest != name {
+		if err := checkPath(root, dest); err != nil {
+			return err
+		}
+		if err := root.MkdirAll(path.Dir(dest), 0700); err != nil {
+			return err
+		}
+	}
+	return root.Rename(tmp, dest)
 }
 
 func writeBytes(root *os.Root, name string, b []byte) error {

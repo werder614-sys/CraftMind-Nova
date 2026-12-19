@@ -193,6 +193,7 @@ func inherit(base, child Profile) (Profile, error) {
 	}
 	base.ID, base.InheritsFrom, base.MainClass = child.ID, base.ID, child.MainClass
 	base.Arguments.Game = append(base.Arguments.Game, child.Arguments.Game...)
+	base.BaseJVM = len(base.Arguments.JVM)
 	base.Arguments.JVM = append(base.Arguments.JVM, child.Arguments.JVM...)
 	base.Libraries = mergeLibraries(child.Libraries, base.Libraries)
 	if child.JavaVersion != (JavaVersion{}) && child.JavaVersion.MajorVersion >= base.JavaVersion.MajorVersion {

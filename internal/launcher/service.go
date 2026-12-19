@@ -11,6 +11,7 @@ import (
 
 	"craftmind.local/nova/install"
 	"craftmind.local/nova/internal/auth"
+	"craftmind.local/nova/internal/collection"
 	"craftmind.local/nova/internal/launch"
 	"craftmind.local/nova/internal/logsafe"
 )
@@ -29,6 +30,8 @@ type Status struct {
 
 type Service struct {
 	plans          map[string]snapshot
+	retrySession   collection.Session
+	retryScope     [3]string
 	inventory      *install.Inventory
 	cancelAnalysis context.CancelFunc
 	ctx            context.Context
@@ -264,6 +267,12 @@ func (a *Service) progress(p install.Progress) {
 		if line != "" {
 			a.state.appendLog(line)
 		}
+	}
+	if p.Retry > 0 {
+		a.state.appendLog(fmt.Sprintf("Сбой сети. Попытка %d через %.1f с · %s", p.Retry, float64(p.WaitMS)/1000, p.Path))
+	}
+	if p.Resumed > 0 {
+		a.state.appendLog(fmt.Sprintf("Докачка с байта %d · %s", p.Resumed, p.Path))
 	}
 	a.state.Overall = p
 	a.changed()

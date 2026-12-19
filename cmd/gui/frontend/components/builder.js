@@ -4,7 +4,7 @@ import {message} from "../bridge.js";
 import {roles} from "./baskets.js";
 
 const verdict = {
-  ok:"Совместим по метаданным", required:"Требуются зависимости", dependency:"Отсутствует зависимость",
+  pending:"Ожидаются метаданные", ok:"Совместим по метаданным", required:"Требуются зависимости", dependency:"Отсутствует зависимость",
   optional:"Опционально", unused:"Неиспользуемая библиотека", game:"Нет версии для Minecraft",
   loader:"Несовместимый загрузчик", unknown:"Недостаточно данных", error:"Ошибка получения данных",
   conflict:"Конфликт", parent:"Связь с проектом", missing:"Проект не найден", cycle:"Цикл",
@@ -94,8 +94,9 @@ export function setupBuilder(api, store, actions, wishes) {
     results.replaceChildren();
     const list=out.Choices || [];
     const why=out.NoCommonCore ? "Для всех кор-модов общей конфигурации не найдено. " : "";
-    const counts="Проверено пар "+out.Checked+"/"+out.Discovered+" · отклонено "+out.Rejected+". ";
+    const counts="Проверено пар "+out.Checked+"/"+out.Discovered+" · отклонено "+out.Rejected+" · без данных "+(out.Unchecked||0)+" · повторно использовано решений "+(out.Reused||0)+". ";
     status(counts+(out.Partial?"Неполный анализ. Оптимум не установлен. ":"")+why+"Метаданные не гарантируют запуск. Точные ограничения загрузчика могут отсутствовать.",out.Partial||!list.length||out.NoCommonCore);
+    if(out.Partial) retryMetadata({});
     if(out.Notices?.length){
       const notes=el("details");
       notes.append(el("summary","","Отклонённые пары и замечания · "+out.Notices.length));
@@ -105,14 +106,15 @@ export function setupBuilder(api, store, actions, wishes) {
     for (const [j,a] of list.entries()) {
       const r=a.Result;
       const row=el("section","verdict");
+      const unknown=Object.values(a.Pending || {}).reduce((sum,n)=>sum+n,0);
       const recommended=!r.Incomplete && !out.Partial && !out.NoCommonCore && j===0 && (a.Count>0 || a.CoreCoverage>0);
       row.classList.toggle("recommended",recommended);
-      row.append(el("strong","",(recommended ? "Рекомендуемая · " : (a.Supported?.core||0)<(a.Total?.core||0)?"Компромисс · ":"")+describe(r.Target)),
+      row.append(el("strong","",(recommended ? "Рекомендуемая · " : r.Incomplete?"Предварительно · ":(a.Supported?.core||0)<(a.Total?.core||0)?"Компромисс · ":"")+describe(r.Target)),
         el("p","","Поддерживается "+a.Count+" из "+a.All+" · Блокировок: "+r.Blocks+" · Предупреждений: "+r.Warnings),
-        el("p","",Object.entries(roles).map(([k,v])=>v+" "+(a.Supported?.[k]||0)+"/"+(a.Total?.[k]||0)).join(" · ")));
+        el("p","",Object.entries(roles).map(([k,v])=>v+" "+(a.Supported?.[k]||0)+"/"+(a.Total?.[k]||0)+(a.Pending?.[k]?" (нет данных "+a.Pending[k]+")":"")).join(" · ")));
       if (a.CoreCoverage>(a.Supported?.core||0))
         row.append(el("p","warning","Без второстепенных модов поддерживается кор-модов: "+a.CoreCoverage+". Для установки решите конфликты ниже."));
-      row.append(el("p","","Не вошло "+(a.All-a.Count)+" · замен "+(r.Proposals?.length||0)+" · "+(r.Incomplete?"неполные данные":r.Blocks?"требуются решения":"проверено по метаданным")));
+      row.append(el("p","","Нет данных "+unknown+" · не вошло "+(a.All-a.Count-unknown)+" · замен "+(r.Proposals?.length||0)+" · "+(r.Incomplete?"неполные данные":r.Blocks?"требуются решения":"проверено по метаданным")));
       for(const p of r.Proposals||[]) row.append(el("p","warning",p.From+" → "+p.Title+" · "+p.Basis));
       const auto=r.Nodes.filter(n=>n.Auto&&n.Selected.ID&&!n.Issues?.some(i=>i.Level==="block")).map(n=>n.Title);
       row.append(el("p","","Автозависимости ("+auto.length+") · "+(auto.join(", ")||"—")));
@@ -148,6 +150,11 @@ export function setupBuilder(api, store, actions, wishes) {
       results.append(row);
     }
     dialog.scrollTop=0;
+  }
+  function retryMetadata(t) {
+    const retry=el("button","quiet","Повторить запрос недостающих данных");
+    retry.onclick=()=>analyze(t);
+    results.append(retry);
   }
   async function analyze(t) {
     pending(true,true);
@@ -294,6 +301,7 @@ export function setupBuilder(api, store, actions, wishes) {
     const r = analysis.Result;
     chosen=r.Target;
     results.append(el("h3","",describe(chosen)));
+    if (r.Incomplete) retryMetadata(r.Target);
     if (analysis.Changes && r.Blocks) {
       const alt=el("button","quiet","Подобрать другие конфигурации");
       alt.onclick=()=>$("automatic").click();

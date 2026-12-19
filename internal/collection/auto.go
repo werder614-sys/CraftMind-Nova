@@ -15,35 +15,34 @@ import (
 type Progress func(string, int, int)
 type Loaders func(context.Context, string, string) ([]string, error)
 type Match struct {
-	Automatic, Excluded      int
-	newest                   string
-	Report                   Report
-	Total, Supported         map[string]int
-	Count, All, CoreCoverage int
+	Automatic, Excluded       int
+	newest                    string
+	Report                    Report
+	Total, Supported, Pending map[string]int
+	Count, All, CoreCoverage  int
 }
 type Selection struct {
-	Discovered, Checked, Rejected int
-	Matches                       []Match
-	Notices                       []string
-	NoCommonCore, Partial         bool
+	Discovered, Checked, Rejected, Unchecked, Reused int
+	Matches                                          []Match
+	Notices                                          []string
+	NoCommonCore, Partial                            bool
 }
 
 // A run owns both successful and failed lookups. The provider separately
 // caches successful results across runs. Never sort a shared release history.
 type history struct {
 	Catalog
-	projects map[string]lookup
-	owners   map[string]lookup
-	files    content.Memo[error]
+	projects   map[string]lookup
+	owners     map[string]lookup
+	files      content.Memo[bool]
+	selections map[selectionKey]Node
+	uncertain  bool
 }
 
-// A failed HEAD in one graph must not be retried for every target.
+// Coalesce successful probes without retaining transient failures.
 func (h *history) Available(ctx context.Context, f content.File) error {
-	e, err := h.files.Get(ctx, fmt.Sprintf("%s:%d:%s", f.URL, f.Size, f.Hashes.SHA512), 4096, func() (error, error) { return h.Catalog.Available(ctx, f), nil })
-	if err != nil {
-		return err
-	}
-	return e
+	_, err := h.files.Get(ctx, fmt.Sprintf("%s:%d:%s", f.URL, f.Size, f.Hashes.SHA512), 4096, func() (bool, error) { return true, h.Catalog.Available(ctx, f) })
+	return err
 }
 func (h *history) Project(ctx context.Context, id, mc string) (content.Project, error) {
 	a, ok := h.projects[id]
@@ -52,7 +51,13 @@ func (h *history) Project(ctx context.Context, id, mc string) (content.Project, 
 			return content.Project{}, errors.New("Лимит проектов")
 		}
 		a.p, a.err = h.Catalog.Project(ctx, id, "")
+		if a.err == nil && (a.p.ID != id || len(a.p.Versions) == 0) {
+			a.err = content.ErrInvalid
+		}
 		h.projects[id] = a
+	}
+	if a.err != nil && !errors.Is(a.err, content.ErrMissing) {
+		h.uncertain = true
 	}
 	if mc != "" {
 		return content.ForGame(a.p, mc), a.err
@@ -65,14 +70,17 @@ func (h *history) VersionProject(ctx context.Context, id string) (string, error)
 		a.p.ID, a.err = h.Catalog.VersionProject(ctx, id)
 		h.owners[id] = a
 	}
+	if a.err != nil && !errors.Is(a.err, content.ErrMissing) {
+		h.uncertain = true
+	}
 	return a.p.ID, a.err
 }
 
 func newHistory(c Catalog) *history {
-	return &history{Catalog: c, projects: map[string]lookup{}, owners: map[string]lookup{}}
+	return &history{Catalog: c, selections: map[selectionKey]Node{}, projects: map[string]lookup{}, owners: map[string]lookup{}}
 }
 func summarize(r Report) Match {
-	m := Match{Report: r, Total: map[string]int{}, Supported: map[string]int{}}
+	m := Match{Report: r, Pending: map[string]int{}, Total: map[string]int{}, Supported: map[string]int{}}
 	for _, n := range r.Nodes {
 		if n.Auto {
 			if !n.failed() && n.Selected.ID != "" {
@@ -82,6 +90,9 @@ func summarize(r Report) Match {
 		}
 		m.All++
 		m.Total[n.Role]++
+		if n.Pending {
+			m.Pending[n.Role]++
+		}
 		if n.Selected.ID != "" && n.active() && !n.failed() {
 			m.Count++
 			m.newest = max(m.newest, n.Published)
@@ -89,6 +100,9 @@ func summarize(r Report) Match {
 		}
 	}
 	m.Excluded = m.All - m.Count
+	for _, count := range m.Pending {
+		m.Excluded -= count
+	}
 	m.CoreCoverage = m.Supported["core"]
 	return m
 }
@@ -145,7 +159,7 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 		// This avoids a Cartesian product over every mod using the same API.
 		domains := map[string]map[string]bool{}
 		for _, n := range current.Nodes {
-			if !n.failed() {
+			if n.Pending || !n.failed() {
 				continue
 			}
 			p, _ := c.Project(ctx, n.ID, t.MC)
@@ -207,7 +221,7 @@ func solve(ctx context.Context, c Catalog, t Target, items []content.Item, probe
 		}
 		affected, exact := map[string]bool{}, map[string]bool{}
 		for _, n := range current.Nodes {
-			if n.failed() {
+			if n.failed() && !n.Pending {
 				affected[n.ID] = true
 			}
 			for _, d := range n.Edges {
@@ -393,11 +407,17 @@ type branch struct {
 }
 
 func Discover(ctx context.Context, c Catalog, items []content.Item, games []string, load Loaders, progress Progress) (Selection, error) {
+	return new(Session).Discover(ctx, c, items, games, load, progress)
+}
+
+// Discover is serialized by the application analysis job. One short-lived
+// session belongs to one project and one immutable wishlist snapshot.
+func (s *Session) Discover(ctx context.Context, c Catalog, items []content.Item, games []string, load Loaders, progress Progress) (Selection, error) {
 	out := Selection{}
 	if progress == nil {
 		progress = func(string, int, int) {}
 	}
-	h := newHistory(c)
+	h := s.begin(c, items, games)
 	var primary, secondary []int
 	var ids []string
 	cores := 0
@@ -424,10 +444,21 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 	}
 	slices.SortStableFunc(primary, func(a, b int) int { return strings.Compare(items[a].Role, items[b].Role) })
 	progress("Получение метаданных", 0, len(ids))
-	if cache, ok := c.(interface {
-		Prefetch(context.Context, []string)
-	}); ok {
-		cache.Prefetch(ctx, ids)
+	prefetch := func(indices []int) {
+		if cache, ok := c.(interface {
+			Prefetch(context.Context, []string)
+		}); ok {
+			var pending []string
+			for _, i := range indices {
+				id := effective(items[i])
+				if _, ok := h.projects[id]; !ok {
+					pending = append(pending, id)
+				}
+			}
+			if len(pending) > 0 {
+				cache.Prefetch(ctx, pending)
+			}
+		}
 	}
 	domain := map[pair][]string{}
 	known := map[string]bool{}
@@ -436,6 +467,10 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 	}
 	add := func(id, pin string) {
 		proj, e := h.Project(ctx, id, "")
+		if errors.Is(e, content.ErrMissing) {
+			out.Notices = append(out.Notices, id+" · проект отсутствует в каталоге")
+			return
+		}
 		if e != nil || len(proj.Versions) == 0 {
 			out.Partial = true
 			out.Notices = append(out.Notices, id+" · не получена история релизов")
@@ -478,6 +513,7 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 			}
 		}
 	}
+	prefetch(primary)
 	read(primary)
 	progress("Разрешение зависимостей кор-модов и связок", 0, len(domain))
 	n := 0
@@ -508,6 +544,43 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 			}
 		}
 	}
+	// Establish loader families, games and candidate loader releases for
+	// the primary domain first. Secondary releases may still add new pairs.
+	type catalogResult struct {
+		versions []string
+		err      error
+	}
+	loaded := map[pair]catalogResult{}
+	lookupLoader := func(k pair) catalogResult {
+		if res, ok := loaded[k]; ok {
+			return res
+		}
+		versions := s.loaders[k]
+		var err error
+		if len(versions) == 0 {
+			versions, err = load(ctx, k.game, k.loader)
+		}
+		if err == nil && len(versions) > 0 {
+			s.loaders[k] = versions
+		}
+		loaded[k] = catalogResult{versions, err}
+		return loaded[k]
+	}
+	for _, l := range []string{"fabric", "forge", "neoforge", "quilt"} {
+		for _, game := range games {
+			k := pair{game, l}
+			if len(domain[k]) == 0 {
+				continue
+			}
+			if ctx.Err() != nil {
+				return out, ctx.Err()
+			}
+			progress("Версии загрузчика · "+l+" "+game, len(loaded), len(domain))
+			h.closure(ctx, k, domain[k])
+			lookupLoader(k)
+		}
+	}
+	prefetch(secondary)
 	read(secondary)
 	var pairs []pair
 	for _, l := range []string{"fabric", "forge", "neoforge", "quilt"} {
@@ -520,7 +593,7 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 	}
 	out.Discovered = len(pairs)
 	progress("Формирование конфигураций", len(pairs), len(pairs))
-	if len(pairs) == 0 {
+	if len(pairs) == 0 && !out.Partial {
 		out.Notices = append(out.Notices, "Нет сочетаний релизов Minecraft и поддерживаемых загрузчиков. Проверьте закреплённые версии.")
 	}
 	for j, k := range pairs {
@@ -530,14 +603,17 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 		label := k.loader + " " + k.game
 		progress("Проверка · "+label, j, len(pairs))
 		ranges := h.closure(ctx, k, domain[k])
-		versions, e := load(ctx, k.game, k.loader)
+		catalog := lookupLoader(k)
+		versions, e := catalog.versions, catalog.err
 		vs := representatives(versions, ranges)
 		if e != nil || len(vs) == 0 {
-			out.Rejected++
 			reason := "нет стабильного релиза загрузчика"
 			if !errors.Is(e, content.ErrMissing) {
 				out.Partial = true
 				reason = "не удалось проверить каталог загрузчика"
+				out.Unchecked++
+			} else {
+				out.Rejected++
 			}
 			out.Notices = append(out.Notices, label+" · "+reason)
 			continue
@@ -562,6 +638,13 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 			}
 			for _, v := range vs {
 				t := Target{k.game, k.loader, v}
+				key := branchKey(t, trial)
+				if cached, ok := s.matches[key]; ok {
+					out.Matches = append(out.Matches, cached)
+					out.Reused++
+					continue
+				}
+				h.uncertain = false
 				m, err := solve(ctx, h, t, trial, false)
 				if err != nil {
 					out.Partial = true
@@ -588,6 +671,9 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 						}
 					}
 				}
+				if !h.uncertain && !m.Report.Incomplete {
+					s.matches[key] = m
+				}
 				out.Matches = append(out.Matches, m)
 			}
 		}
@@ -600,8 +686,14 @@ func Discover(ctx context.Context, c Catalog, items []content.Item, games []stri
 			out.Notices = append(out.Notices, id+" · ошибка данных Modrinth")
 		}
 	}
+	for id, p := range h.owners {
+		if p.err != nil && !errors.Is(p.err, content.ErrMissing) {
+			out.Partial = true
+			out.Notices = append(out.Notices, id+" · не определён проект версии")
+		}
+	}
 	progress("Ранжирование", len(out.Matches), len(out.Matches))
 	slices.SortStableFunc(out.Matches, compare)
-	out.NoCommonCore = cores > 0 && (len(out.Matches) == 0 || out.Matches[0].CoreCoverage < cores)
+	out.NoCommonCore = !out.Partial && cores > 0 && (len(out.Matches) == 0 || out.Matches[0].CoreCoverage < cores)
 	return out, ctx.Err()
 }

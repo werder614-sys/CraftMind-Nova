@@ -38,25 +38,52 @@ type packIndex struct {
 
 var errPack = errors.New("Неподдерживаемый или небезопасный архив Modrinth.")
 
+// The format defines destinations relative to the game directory. Protect
+// launcher state, personal data and executable launch surfaces, not a list
+// of known mod names or file formats.
 func allowedPackPath(p string) bool {
 	if safe(p) != nil || len(p) > 400 {
 		return false
 	}
-	switch p {
-	case "options.txt", "icon.png", "optionsof.txt", "optionsshaders.txt", "servers.dat", "options.amecsapi.txt", "config.json", "pack.mcmeta":
-		return true
+	first, _, nested := strings.Cut(strings.ToLower(p), "/")
+	switch first {
+	case "instance.json", "collection.json", "wishlist.json", "builder.json", "changes.json", "saves", "screenshots", "logs", "crash-reports", "natives", "desktop.ini", "autorun.inf":
+		return false
+	case "mods", "config", "resourcepacks":
+		if !nested {
+			return false
+		}
 	}
-	dir, _, ok := strings.Cut(p, "/")
-	if !ok {
+	if strings.HasPrefix(first, ".nova") || strings.HasPrefix(first, ".download-") {
 		return false
 	}
-	switch dir {
-	case "mods":
-		return strings.ToLower(path.Ext(p)) == ".jar"
-	case "config", "resourcepacks", "shaderpacks", "defaultconfigs", "kubejs", "scripts", "patchouli_books", "resources", "global_packs", "global_data_packs", "openloader", "fancymenu", "datapacks", "crafttweaker", "customnpcs", "schematics", "structures", "paxi":
-		return true
+	switch strings.ToLower(path.Ext(p)) {
+	case ".exe", ".dll", ".bat", ".cmd", ".com", ".lnk", ".ps1", ".scr", ".msi", ".url", ".so", ".dylib":
+		return false
 	}
-	return false
+	return true
+}
+
+// Record every prefix, so case aliases and file-vs-directory collisions
+// cannot change the extraction result on a case-insensitive filesystem.
+type packTree map[string]string
+
+func (tree packTree) add(name string) bool {
+	if !allowedPackPath(name) {
+		return false
+	}
+	for prefix := name; prefix != "."; prefix = path.Dir(prefix) {
+		key := strings.ToUpper(prefix)
+		entry := prefix
+		if prefix != name {
+			entry += "/"
+		}
+		if prev := tree[key]; prev != "" && prev != entry {
+			return false
+		}
+		tree[key] = entry
+	}
+	return true
 }
 
 func packFiles(data []byte) (packIndex, map[string]*zip.File, error) {
@@ -67,6 +94,7 @@ func packFiles(data []byte) (packIndex, map[string]*zip.File, error) {
 	}
 	var manifest *zip.File
 	extra := map[string]*zip.File{}
+	paths := packTree{}
 	seen := map[string]bool{}
 	var bytesTotal uint64
 	for _, f := range z.File {
@@ -95,7 +123,7 @@ func packFiles(data []byte) (packIndex, map[string]*zip.File, error) {
 		if dir != "overrides" && dir != "client-overrides" {
 			continue
 		}
-		if !allowedPackPath(rel) {
+		if !paths.add(rel) {
 			return idx, nil, fmt.Errorf("Неподдерживаемый путь модпака %q", rel)
 		}
 		if extra[rel] == nil || dir == "client-overrides" {
@@ -133,13 +161,11 @@ func (idx packIndex) settings(r PackRequest) (Request, error) {
 }
 
 func (idx packIndex) payloads(dir string, extra map[string]*zip.File) ([]transfer, error) {
-	used := map[string]bool{}
+	tree := packTree{}
 	for name := range extra {
-		key := strings.ToLower(name)
-		if used[key] {
+		if !tree.add(name) {
 			return nil, errPack
 		}
-		used[key] = true
 	}
 	var files []transfer
 	manifest := map[string]bool{}
@@ -152,8 +178,8 @@ func (idx packIndex) payloads(dir string, extra map[string]*zip.File) ([]transfe
 		default:
 			return nil, errPack
 		}
-		key := strings.ToLower(f.Path)
-		if !allowedPackPath(f.Path) || manifest[key] || (used[key] && extra[f.Path] == nil) || f.FileSize <= 0 || f.FileSize > maxFileSize || len(f.Hashes.SHA512) != 128 {
+		key := strings.ToUpper(f.Path)
+		if !tree.add(f.Path) || manifest[key] || f.FileSize <= 0 || f.FileSize > maxFileSize || len(f.Hashes.SHA512) != 128 {
 			return nil, errPack
 		}
 		manifest[key] = true
@@ -164,7 +190,7 @@ func (idx packIndex) payloads(dir string, extra map[string]*zip.File) ([]transfe
 		if total > 8<<30 {
 			return nil, errPack
 		}
-		used[key] = true
+
 		var src string
 		for _, u := range f.Downloads {
 			if strings.HasPrefix(u, "https://cdn.modrinth.com/") && providerURL(u) {
@@ -247,6 +273,8 @@ func packCache(f transfer) string {
 func unpack(ctx context.Context, root *os.Root, r PackRequest, a content.Archive, report func(Progress)) error {
 	archive := "cache/modpacks/" + a.SHA512 + ".mrpack"
 	t := transfer{archive, a.URL, a.SHA512, a.Size}
+	p := &plan{report: report, progress: Progress{Phase: "preparing"}}
+	ctx = context.WithValue(ctx, retryKey{}, notice(p.transferEvent))
 	if err := t.ensure(ctx, root, 128<<20); err != nil {
 		return err
 	}

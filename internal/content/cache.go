@@ -151,7 +151,7 @@ func (Modrinth) Prefetch(ctx context.Context, ids []string) {
 			return
 		}
 		for _, p := range list {
-			if p.Kind == "mod" && ident.MatchString(p.ID) && p.Title != "" {
+			if validMod(p) {
 				projects.Get(ctx, p.ID, 300, func() (Project, error) { return p, nil })
 			}
 		}

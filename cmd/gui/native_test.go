@@ -45,8 +45,9 @@ func TestMain(m *testing.M) {
 // This test-only transport keeps all metadata and payloads in memory. The
 // first transfer waits for a real cancellation from the native window.
 type fixtureTransport struct {
-	downloads atomic.Int32
-	loopback  http.RoundTripper
+	downloads   atomic.Int32
+	portQueries atomic.Int32
+	loopback    http.RoundTripper
 }
 
 func (f *fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -62,6 +63,10 @@ func (f *fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	}
 	switch req.URL.Path {
 	case "/v2/search":
+		if req.URL.Query().Get("query") == "Sample mod" && f.portQueries.Add(1) == 1 {
+			body = `{"total_hits":1}` // Missing hits must not be cached as no alternatives.
+			break
+		}
 		body = `{"hits":[{"project_id":"Example","title":"Sample mod"}],"total_hits":1}`
 	case "/v2/project/Example":
 		body = `{"id":"Example","title":"Sample mod","project_type":"mod","client_side":"required","body":"| X | Y |\n|---|---|\n| a | b |","gallery":[{"url":"https://cdn.modrinth.com/fixture.png","title":"Gallery"}]}`
@@ -80,7 +85,10 @@ func (f *fixtureTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	case "/index":
 		body = index
 	case "/client":
-		if f.downloads.Add(1) == 1 {
+		switch f.downloads.Add(1) {
+		case 2:
+			return &http.Response{StatusCode: 503, Body: http.NoBody, Request: req}, nil
+		case 1:
 			<-req.Context().Done()
 			return nil, req.Context().Err()
 		}
@@ -167,7 +175,7 @@ func runNativeFixture(dir string) error {
 	if probe.accounts.attempts.Load() != 5 || probe.accounts.profiles.Load() != 8 || probe.accounts.checks.Load() != 9 || len(manager.Snapshot().Accounts) != 0 {
 		return fmt.Errorf("account actions did not finish as expected")
 	}
-	if !app.closed || transport.downloads.Load() != 2 || last.Result != "installed" || last.Overall.Cached != 1 {
+	if !app.closed || transport.downloads.Load() != 3 || transport.portQueries.Load() != 2 || last.Result != "installed" || last.Overall.Cached != 1 {
 		return fmt.Errorf("unexpected final result %s, cached %d, transfers %d", last.Result, last.Overall.Cached, transport.downloads.Load())
 	}
 	return nil

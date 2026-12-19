@@ -24,6 +24,10 @@ func testGame(t *testing.T, kind string) install.Game {
 		t.Fatal(err)
 	}
 	profile.MainClass = map[string]string{"vanilla": "net.minecraft.client.main.Main", "fabric": "net.fabricmc.loader.impl.launch.knot.KnotClient", "quilt": "org.quiltmc.loader.impl.launch.knot.KnotClient", "forge": "net.minecraftforge.bootstrap.ForgeBootstrap", "neoforge": "cpw.mods.bootstraplauncher.BootstrapLauncher"}[kind]
+	if kind != "vanilla" {
+		profile.InheritsFrom = "1.21.1"
+		profile.BaseJVM = len(profile.Arguments.JVM)
+	}
 	if kind == "neoforge" {
 		profile.ID = "neoforge-21.1.268"
 		profile.Arguments.JVM = append(profile.Arguments.JVM, json.RawMessage(`"-DignoreList=client-extra,${version_name}.jar"`))
@@ -105,6 +109,9 @@ func TestUntrustedArguments(t *testing.T) {
 }
 
 func TestMemoryAndResponseFile(t *testing.T) {
+	if err := memoryBudget(768 << 20).Validate(1024); err == nil || strings.Contains(err.Error(), "1024–256") {
+		t.Fatal("invalid heap range", err)
+	}
 	m := memoryBudget(8 << 30)
 	if m.Default != 4096 || m.Validate(0) == nil || m.Validate(8192) == nil || m.Validate(4096) != nil {
 		t.Fatal(m)
