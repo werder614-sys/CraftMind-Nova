@@ -24,6 +24,9 @@ func memoryBudget(available uint64) Memory {
 
 func Budget() Memory { return memoryBudget(availableBytes()) }
 func (m Memory) Validate(mib int) error {
+	if m.Max < MinMemoryMiB {
+		return fmt.Errorf("Недостаточно свободной памяти для Java. Доступно %d МиБ, требуется не менее %d МиБ. Закройте другие приложения и повторите запуск.", m.Max, MinMemoryMiB)
+	}
 	if mib < MinMemoryMiB || mib > m.Max {
 		return fmt.Errorf("available Java heap is %d–%d MiB", MinMemoryMiB, m.Max)
 	}

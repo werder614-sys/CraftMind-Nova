@@ -109,6 +109,9 @@ func TestUntrustedArguments(t *testing.T) {
 }
 
 func TestMemoryAndResponseFile(t *testing.T) {
+	if err := memoryBudget(768 << 20).Validate(1024); err == nil || strings.Contains(err.Error(), "1024–256") {
+		t.Fatal("invalid heap range", err)
+	}
 	m := memoryBudget(8 << 30)
 	if m.Default != 4096 || m.Validate(0) == nil || m.Validate(8192) == nil || m.Validate(4096) != nil {
 		t.Fatal(m)
