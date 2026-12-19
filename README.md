@@ -38,7 +38,7 @@ In the account bar, **Minecraft: Java Edition** appears green for verified acces
 
 ## Build a collection
 
-**Experimental branch** · [Windows and Linux checks](https://github.com/werder614-sys/CraftMind-Nova/actions?query=branch%3Afeature%2Fsolver-runtime). Open a successful run and download the Windows x64 artifact. Extract it and run `CraftMind-Nova.exe` with WebView2 installed. See the [acceptance checklist](docs/AUTOMATIC.md#windows-acceptance).
+**Experimental branch** · [Windows and Linux checks](https://github.com/werder614-sys/CraftMind-Nova/actions?query=branch%3Afix%2Finstall-launch-analysis). Open a successful run and download the Windows x64 artifact. Extract it and run `CraftMind-Nova.exe` with WebView2 installed. See the [acceptance checklist](docs/AUTOMATIC.md#windows-acceptance).
 
 Start with the experience you want. The solver checks cores, integrations and their requirements before choosing loader versions. Create Fabric can appear in its own branch even when Create favors Forge. Use **Подобрать альтернативу** to switch between local and global search. Check every proposed substitution and review unused libraries. A global search does not certify equivalence. The [39-project benchmark](docs/AUTOMATIC.md#measured-run) shows how to read the results.
 
